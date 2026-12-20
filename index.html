@@ -59,7 +59,7 @@ body:not(.menu) #quit-game{position:fixed;top:10px;right:14px;z-index:5;width:au
 body.game-over #btns{display:none}
 body.game-over #quit-game{display:none}
 @media(max-width:600px){body:not(.menu) main{display:block;height:auto;min-height:100vh;min-height:100dvh;padding:8px 8px 104px}
-body:not(.menu) main>canvas{width:100%;height:auto;max-height:none;aspect-ratio:auto;margin:8px 0}
+body:not(.menu) main>canvas{width:100%;height:min(58vh,58vw);max-height:none;aspect-ratio:auto;margin:8px 0}
 body:not(.menu) main>#btns{position:fixed;left:8px;right:8px;bottom:8px;z-index:4;padding:4px;background:var(--bg)}
 body:not(.menu) main>#res{margin-top:8px}
 body:not(.menu) #quit-game{top:8px;right:8px}}
@@ -90,7 +90,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;max-height:calc(100vh - 
 <h1>Snapsight</h1>
 <p class="sub">Test your vision. Real plays, real games.</p>
 <div class="bar"><span id="pn">Play 1 of 8</span><span id="sc">Score 0</span></div>
-<canvas id="cv" width="1440" height="640" aria-label="Landscape view of the play across the field"></canvas>
+<canvas id="cv" width="720" height="960" aria-label="Linebacker's view of the offense lining up and running the play"></canvas>
 <p id="msg"></p>
 <div class="timer"><div id="tb"></div><span id="tl"></span></div>
 <div id="btns">
@@ -267,29 +267,6 @@ for(const id in S){let p=pos(id,t).slice();if(/^(ol|te)/.test(id)&&!(cur.tr[id])
 if(id==="wb"||id==="rw")dot(p,8,"#f4f4ef","#f59e0b",3);else dot(p,7,"#f4f4ef","#444")}
 if(tk&&t>tk.t){const g=pos(tk.id,tk.t),u=Math.min(1,(t-tk.t)/.3);ctx.beginPath();ctx.arc(g[0],g[1],6+14*u,0,7);ctx.lineWidth=3;ctx.strokeStyle="#facc15";ctx.stroke();fx("STUFFED!",g)}if(df&&df.near&&t>df.e.f)fx("DEFLECTED!",b);
 ctx.beginPath();ctx.ellipse(b[0],b[1],5,3,0,0,7);ctx.fillStyle="#8b4a1b";ctx.fill();ctx.lineWidth=1;ctx.strokeStyle="#fff";ctx.stroke();
-}
-function drawWide(){
-const W=1440,H=640,c=ctx,toScreen=p=>[80+(p[1]-160)*4.6,72+p[0]*1.35],field={l:34,r:1406,t:54,b:586};
-c.setTransform(cv.width/W,0,0,cv.height/H,0,0);
-const grass=c.createLinearGradient(0,field.t,0,field.b);grass.addColorStop(0,"#28733a");grass.addColorStop(.5,"#318a44");grass.addColorStop(1,"#286f39");c.fillStyle="#17241c";c.fillRect(0,0,W,H);c.fillStyle=grass;c.fillRect(field.l,field.t,field.r-field.l,field.b-field.t);
-c.save();c.beginPath();c.rect(field.l,field.t,field.r-field.l,field.b-field.t);c.clip();
-for(let y=field.l;y<field.r;y+=230){c.fillStyle="rgba(255,255,255,.035)";c.fillRect(y,field.t,115,field.b-field.t)}
-c.strokeStyle="rgba(255,255,255,.16)";c.lineWidth=1;for(let y=field.t;y<=field.b;y+=26){c.beginPath();c.moveTo(field.l,y);c.lineTo(field.r,y);c.stroke()}
-for(let delta=-2;delta<=3;delta++){const worldY=262+delta*70,x=80+(worldY-160)*4.6;if(x<field.l||x>field.r)continue;
-c.strokeStyle=delta===0?"#f8fafc":"rgba(255,255,255,.72)";c.lineWidth=delta===0?3:2;c.beginPath();c.moveTo(x,field.t);c.lineTo(x,field.b);c.stroke();
-for(const side of[field.t+24,field.b-24]){c.fillStyle="rgba(255,255,255,.75)";c.font="bold 18px sans-serif";c.textAlign="center";const yd=cur.yd==null?null:cur.yd-delta*10;if(yd!=null&&yd>=0&&yd<=100)c.fillText(String(Math.min(yd,100-yd)),x,side)}}
-const situation=playSituation(cur),firstX=80+(262+situation.distance*7-160)*4.6;c.strokeStyle="#ef4444";c.lineWidth=3;c.setLineDash([12,8]);c.beginPath();c.moveTo(firstX,field.t);c.lineTo(firstX,field.b);c.stroke();c.setLineDash([]);
-c.fillStyle="rgba(0,0,0,.4)";c.fillRect(field.l,field.t,field.r-field.l,38);c.fillStyle="#fff";c.font="bold 18px sans-serif";c.textAlign="left";c.fillText("BRECK OFFENSE  →",field.l+14,field.t+26);c.textAlign="right";c.fillText("CONCORDIA DEFENSE",field.r-14,field.t+26);
-const k=t>2?Math.min(1,(t-2)/.5):0,pass=cur.ans==="P"&&!cur.pa,b=ballPos(t),offense={},defense={};
-for(const id in S){const p=pos(id,t).slice();if(/^(ol|te)/.test(id)&&!cur.tr[id])p[1]+=pass?-7*k:8*k;offense[id]=p}
-for(const id in D){const p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m"&&(tk||df)){const q=mPos(t);p[0]=q[0];p[1]=q[1]}defense[id]=p}
-if(t>2){for(const id in cur.tr){if(!cur.tr[id]?.length)continue;const color={qb:"#facc15",rb:"#38bdf8",wb:"#fb7185",rw:"#a78bfa",wr:"#f97316",te:"#4ade80"}[id]||"#facc15";c.beginPath();for(let sample=2;sample<=Math.min(t,4.7);sample+=.1){const q=toScreen(pos(id,sample));sample===2?c.moveTo(q[0],q[1]):c.lineTo(q[0],q[1])}c.strokeStyle=color;c.globalAlpha=.7;c.lineWidth=3;c.stroke();c.globalAlpha=1}}
-let carrier=cur.ball[0].w;for(const event of cur.ball)if(event.t<=t)carrier=event.w;
-const labels={qb:"QB",rb:"RB",wb:"WB",rw:"RW",wr:"WR",te:"TE",ol1:"72",ol2:"64",ol3:"55",ol4:"68",ol5:"75",d1:"94",d2:"97",d3:"91",d4:"99",l1:"44",l2:"52",l3:"48",c1:"21",s1:"32",c2:"24"};
-function player(id,p,isOff){const [x,y]=toScreen(p),r=id==="m"?20:/^ol|^d[1-4]$/.test(id)?16:18;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":isOff?"#f4f4ef":"#20242b";c.fill();c.lineWidth=id===carrier?4:2;c.strokeStyle=id===carrier?"#f59e0b":isOff?"#404640":"#e6e8eb";c.stroke();c.fillStyle=id==="m"?"#111":isOff?"#171a17":"#fff";c.font=`bold ${id==="m"?10:11}px sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText(id==="m"?"YOU":labels[id]||id.toUpperCase(),x,y);c.textAlign="left";c.textBaseline="alphabetic"}
-for(const id in offense)player(id,offense[id],true);for(const id in defense)player(id,defense[id],false);
-const [bx,by]=toScreen(b);c.beginPath();c.ellipse(bx,by,12,7,.2,0,Math.PI*2);c.fillStyle="#8b4a1b";c.fill();c.lineWidth=2;c.strokeStyle="#fff";c.stroke();
-c.restore();
 }
 function show(cls,h,p,bs){res.hidden=false;res.className=cls;res.innerHTML="<h2></h2><p></p><div class=\"row\"></div>";res.querySelector("h2").textContent=h;res.querySelector("p").textContent=p;const r=res.querySelector(".row");bs.forEach(([l,f,pri,dis])=>{const x=document.createElement("button");x.textContent=l;if(pri)x.className="pri";x.disabled=!!dis;x.onclick=f;r.appendChild(x)})}
 function setBtns(on){opts.forEach(o=>{o.querySelector(".pk").disabled=!on||phase!=="anim"})}
@@ -546,7 +523,7 @@ show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+l
 function end(){const v=score>=playSet.length*.8?"You’re reading this offense like a veteran.":score>=playSet.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;show("","Final: "+score+" of "+playSet.length,v,[["Main menu",menu1],[playSet.length===1&&playSet[0].custom?"Test again":"Play again",()=>{if(playSet.length===1&&playSet[0].custom)startCustomPlay(playSet[0]);else newGame()},1]])}
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
 if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}if(t>=END){t=END;phase="done";finish()}}
-const rem=(phase==="ready"||phase==="pre")?3:(choice===null&&phase==="anim"?Math.max(0,[3,3,2.7][dif]-rt):0);tb.style.width=(rem/([3,3,2.7][dif])*100)+"%";tb.style.background=rem<1?"#ef4444":"#1f6b3a";tl.textContent=rem>0?rem.toFixed(1)+"s":"";if(cur)drawWide();requestAnimationFrame(loop)}
+const rem=(phase==="ready"||phase==="pre")?3:(choice===null&&phase==="anim"?Math.max(0,[3,3,2.7][dif]-rt):0);tb.style.width=(rem/([3,3,2.7][dif])*100)+"%";tb.style.background=rem<1?"#ef4444":"#1f6b3a";tl.textContent=rem>0?rem.toFixed(1)+"s":"";if(cur)fp();requestAnimationFrame(loop)}
 order=shuf();idx=0;score=0;cur=PL[order[0]];setBtns(false);
 msg.textContent="You’re the middle linebacker. Read the motion and lock in a call before the clock hits zero.";
 menu1();
