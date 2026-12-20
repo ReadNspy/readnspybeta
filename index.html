@@ -30,8 +30,10 @@ button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .row{display:flex;gap:8px}
 .row button{flex:1;font-size:1.3rem;padding:22px}
 .row.col{flex-direction:column}
+#quit-game{grid-column:1/-1;font-size:1rem;padding:10px}
 .menu .bar,.menu canvas,.menu .timer,.menu #btns,.menu #msg{display:none}
 .menu main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:600px}
+.menu.creator main{justify-content:flex-start;padding-top:24px}
 .menu h1,.menu .sub{text-align:center}
 .menu h1{font-size:2rem}
 .menu #res{padding:30px 24px;text-align:center}
@@ -45,6 +47,20 @@ button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .opt .pk{flex:1;font-size:1.9rem;min-height:140px;padding:12px 8px;line-height:1.15}
 .opt .x{width:58px;padding:0;font-size:1.4rem;min-height:72px}
 .opt.out .pk{text-decoration:line-through;opacity:.4}
+.creator-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
+.creator-form label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;font-weight:700}
+.creator-form .full{grid-column:1/-1}
+.creator-form input,.creator-form select,.creator-form textarea{box-sizing:border-box;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.creator-form textarea{min-height:72px;resize:vertical}
+.creator-actions,.saved-play-actions{display:flex;gap:8px;flex-wrap:wrap}
+.creator-actions button,.saved-play-actions button{flex:1;font-size:1rem;padding:10px}
+.creator-notice{font-size:.84rem!important;opacity:.8}
+.creator-error{color:var(--bad);font-weight:700}
+.saved-play-list{display:grid;gap:8px;text-align:left}
+.saved-play{padding:10px;border:1px solid var(--line);border-radius:8px}
+.saved-play h3{margin:0 0 3px;font-size:1rem}
+.saved-play p{font-size:.85rem!important;margin:0 0 8px!important}
+@media(max-width:480px){.creator-form{grid-template-columns:1fr}.creator-form .full{grid-column:auto}}
 @media (min-width:820px){main{display:grid;grid-template-columns:minmax(0,1fr) 460px;grid-template-rows:auto auto auto auto auto auto 1fr;grid-template-areas:"h h" "s s" "c b" "c m" "c t" "c o" "c r";gap:8px 20px;max-width:1180px;align-items:start}
 main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;max-height:calc(100vh - 120px)}.bar{grid-area:b}#msg{grid-area:m;margin:0}.timer{grid-area:t}#btns{grid-area:o}#res{grid-area:r;margin-top:0}}
 </style>
@@ -62,6 +78,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;max-height:calc(100vh - 
 <div class="opt" data-a="R"><button class="pk">Run right</button></div>
 <div class="opt" data-a="M"><button class="pk">Run up the middle</button></div>
 <div class="opt" data-a="P"><button class="pk">Pass</button></div>
+<button id="quit-game" type="button" hidden>Quit game</button>
 </div>
 <div id="res" hidden></div>
 </main>
@@ -94,10 +111,21 @@ bub(31,"2nd & 10",49,14),
 {n:33,dd:"1st & 10",yd:19,ans:"M",st:F([242,254],[80,238],[45,254],[62,248],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[186,212]]]],rb:[[2,2.5,[[205,210],[188,213]]],[2.5,4,[[188,213],[183,250],[182,262],[182,297]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],bk:{te:"d4"},note:"Shotgun handoff up the middle out of trips. It gained 5."},
 {n:34,dd:"2nd & 5",yd:14,ans:"R",st:F([118,254],[290,236],[270,254],[300,250],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[184,212]]],[2.5,4.2,[[184,212],[230,240],[270,262],[290,339]]]],rb:[[2,2.7,[[205,210],[190,222]]]]},fk:[["rb",2.2,2.6]],ball:[{w:"qb",t:0}],bk:{rb:"d3",wb:"l2"},note:"QB keeper. He faked to the back and ran right behind the trips side. It gained 11."}];
 let PL=PQ.concat(PL0.slice(0,7));
+const FORMATIONS=[
+{id:"wing-t",name:"Wing-T (under center)",st:S},
+{id:"shotgun-spread",name:"Shotgun spread",st:PL0[6].st},
+{id:"shotgun-bunch-right",name:"Shotgun bunch right",st:PQ[3].st},
+{id:"shotgun-trips-right",name:"Shotgun trips right",st:PQ[0].st},
+{id:"shotgun-trips-left",name:"Shotgun trips left",st:PQ[7].st}
+];
+const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
+function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
+let savedPlays=[],savedPlayLoadError="";
+try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved Snapsight plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
-const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl");
-let order,idx,score,cur,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pt=2,rt=0,dif=1,rs=0;
+const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl"),quitBtn=document.getElementById("quit-game");
+let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pt=2,rt=0,dif=1,rs=0;
 
 function polyAt(p,f){let L=[],T=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);T+=d}let x=f*T;for(let i=0;i<L.length;i++){if(x<=L[i]||i==L.length-1){const u=L[i]?Math.min(1,x/L[i]):1;return[p[i][0]+(p[i+1][0]-p[i][0])*u,p[i][1]+(p[i+1][1]-p[i][1])*u]}x-=L[i]}return p[p.length-1]}
 function pos(id,tm){if(tk&&id===tk.id&&tm>tk.t)tm=tk.t;let c=(cur.st&&cur.st[id])||S[id];for(const g of (cur.tr[id]||[])){if(tm<g[0])return c;if(tm<g[1])return polyAt(g[2],(tm-g[0])/(g[1]-g[0]));c=g[2][g[2].length-1]}return c}
@@ -114,7 +142,8 @@ if(cur.bk&&t>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math
 for(const id in E){if(!pr[id]&&!(id==="m"&&(tk||df)))E[id][1]+=(pass?7:-13)*k}
 const cx=E.m[0],cy=E.m[1]+16-(tk&&!tk.pass?14*Math.min(1,Math.max(0,(t-tk.t+.25)/.25)):0),P=(x,y,z)=>{const d=cy-y;if(d<5)return null;const s=F/d;return{x:180+(x-cx)*s,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
 const shk=(tk&&t>tk.t&&t<tk.t+.3)?(Math.random()-.5)*6:0;c.save();c.translate(shk,shk);
-const g=c.createLinearGradient(0,0,0,H0);g.addColorStop(0,"#27356b");g.addColorStop(1,"#f2a56b");c.fillStyle=g;c.fillRect(-8,-8,380,H0+8);
+const sky=cur.weather==="Rain"?["#1b2c4d","#718198"]:cur.weather==="Snow"?["#596b7c","#d9e3eb"]:cur.weather==="Windy"?["#33435e","#d99b69"]:["#27356b","#f2a56b"];
+const g=c.createLinearGradient(0,0,0,H0);g.addColorStop(0,sky[0]);g.addColorStop(1,sky[1]);c.fillStyle=g;c.fillRect(-8,-8,380,H0+8);
 c.fillStyle="#2a2d35";c.fillRect(-8,H0-78,380,70);c.fillStyle="#3a3e48";for(let r=0;r<6;r++)c.fillRect(-8,H0-76+r*11.5,380,1.5);
 const cc=["#e8e8e4","#c0392b","#2b6cb0","#d4a017","#1b1d22","#5a8f5a"];for(let r=0;r<6;r++)for(let i=0;i<48;i++){const px=i*7.8+((r&1)*3.9)-4;c.fillStyle=cc[(i*7+r*13+(i>>2))%6];c.beginPath();c.arc(px,H0-70+r*11.5,2.4,0,7);c.fill();c.fillRect(px-2,H0-67+r*11.5,4,4)}
 c.fillStyle="#1d2026";c.fillRect(-8,H0-8,380,8);c.fillStyle="#4a4f5a";c.fillRect(-8,H0-9,380,1.5);
@@ -160,10 +189,10 @@ c.lineCap="butt";c.strokeStyle="rgba(200,204,212,.9)";c.lineWidth=9;c.beginPath(
 let hg=c.createLinearGradient(0,0,0,46);hg.addColorStop(0,"#0b0c0e");hg.addColorStop(1,"rgba(11,12,14,0)");c.fillStyle=hg;c.fillRect(0,0,360,46);
 hg=c.createLinearGradient(0,0,34,0);hg.addColorStop(0,"#0b0c0e");hg.addColorStop(1,"rgba(11,12,14,0)");c.fillStyle=hg;c.fillRect(0,0,34,480);
 hg=c.createLinearGradient(326,0,360,0);hg.addColorStop(0,"rgba(11,12,14,0)");hg.addColorStop(1,"#0b0c0e");c.fillStyle=hg;c.fillRect(326,0,34,480);
-{const TL=[3,3,2.7][dif],x0=30,w=300,u=choice===null?(phase==="anim"?Math.min(rt,TL):0):(choice==="X"?TL:Math.min(rs,TL));
-c.fillStyle="rgba(0,0,0,.55)";c.fillRect(x0-3,5,w+6,14);c.fillStyle=(TL-u)<1?"#ef4444":"#4cbf72";c.fillRect(x0,8,w*u/TL,8);
-c.fillStyle="#fff";c.fillRect(x0+w*1.5/TL-.5,4,1,16);c.font="bold 7px sans-serif";c.textAlign="center";c.fillText("SNAP",x0+w*1.5/TL,29);
-if(choice!==null&&choice!=="X"){const mx=x0+w*u/TL;c.fillStyle="#facc15";c.beginPath();c.moveTo(mx,21);c.lineTo(mx-4,28);c.lineTo(mx+4,28);c.fill();c.fillText("YOU",mx,37)}c.textAlign="start";
+{const TL=[3,3,2.7][dif],x0=30,w=300,u=choice===null?(phase==="anim"?Math.min(rt,TL):0):(choice==="X"?TL:Math.min(rs,TL)),mx=x0+w*(1-u/TL);
+c.fillStyle="rgba(0,0,0,.55)";c.fillRect(x0-3,5,w+6,14);c.fillStyle=(TL-u)<1?"#ef4444":"#4cbf72";c.fillRect(x0,8,mx-x0,8);
+c.fillStyle="#fff";c.fillRect(x0+w*(1-1.5/TL)-.5,4,1,16);c.font="bold 7px sans-serif";c.textAlign="center";c.fillText("SNAP",x0+w*(1-1.5/TL),29);
+if(choice!==null&&choice!=="X"){c.fillStyle="#facc15";c.beginPath();c.moveTo(mx,21);c.lineTo(mx-4,28);c.lineTo(mx+4,28);c.fill();c.fillText("YOU",mx,37)}c.textAlign="start";
 if(choice!==null&&(tk?t>tk.t+.2:df?t>df.e.f+.2:t>=END-.3)){const g=yds(),r=choice==="X"?"NO READ":rs<1.5?(1.5-rs).toFixed(1)+"s BEFORE SNAP":(rs-1.5).toFixed(1)+"s AFTER SNAP",s1="REACTION "+r+"  |  "+(g>=0?"+":"")+g+" YDS";c.save();c.textAlign="center";c.font="bold 14px sans-serif";c.lineWidth=4;c.strokeStyle="#000";c.fillStyle="#fff";c.strokeText(s1,180,195);c.fillText(s1,180,195);c.restore()}}
 if(tk&&t>tk.t)fx(tk.pass?"TACKLE!":gainY()<0?"TFL! "+gainY()+" YDS":gainY()<=2?"STUFFED!":"TACKLE! +"+gainY()+" YDS",[0,0]);if(df&&df.near&&t>df.e.f)fx(df.pick?"INTERCEPTION!":"PBU!",[0,0]);if(!tk&&!df&&t>=END-.3)fx(cur.ans==="P"?"COMPLETE!":"+"+Math.round((pos(cur.ball[cur.ball.length-1].w,END)[1]-262)/7)+" YDS",[0,0]);
 }
@@ -217,8 +246,100 @@ ctx.beginPath();ctx.ellipse(b[0],b[1],5,3,0,0,7);ctx.fillStyle="#8b4a1b";ctx.fil
 }
 function show(cls,h,p,bs){res.hidden=false;res.className=cls;res.innerHTML="<h2></h2><p></p><div class=\"row\"></div>";res.querySelector("h2").textContent=h;res.querySelector("p").textContent=p;const r=res.querySelector(".row");bs.forEach(([l,f,pri,dis])=>{const x=document.createElement("button");x.textContent=l;if(pri)x.className="pri";x.disabled=!!dis;x.onclick=f;r.appendChild(x)})}
 function setBtns(on){opts.forEach(o=>{o.querySelector(".pk").disabled=!on||phase!=="anim"})}
+function persistSavedPlays(next){try{localStorage.setItem(CUSTOM_PLAYS_KEY,JSON.stringify(next))}catch(error){console.error("Could not save Snapsight plays.",error);return false}savedPlays=next;savedPlayLoadError="";return true}
+function renderPasswordGate(error=""){
+phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+res.innerHTML="<h2>Dev play creator</h2><p>Enter the developer password to create and manage custom plays.</p><form id=\"dev-gate\"><label class=\"creator-form full\">Password<input id=\"dev-password\" type=\"password\" autocomplete=\"off\" required></label><p id=\"gate-error\" class=\"creator-error\"></p><div class=\"creator-actions\"><button class=\"pri\" type=\"submit\">Unlock creator</button><button id=\"gate-back\" type=\"button\">Back</button></div></form><p class=\"creator-notice\">This is a convenience lock only; the password is included in the public game code.</p>";
+document.getElementById("dev-gate").addEventListener("submit",event=>{event.preventDefault();if(document.getElementById("dev-password").value==="Ben")renderCreator();else document.getElementById("gate-error").textContent="That password did not match."});
+document.getElementById("gate-back").onclick=menu1;
+}
+function renderCreator(status="",isError=false){
+phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
+res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in Snapsight.</p>
+<div class="creator-actions"><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
+<p class="creator-notice">Custom plays save in this browser, not in the repository. Download a JSON backup to move them or add them to the game files. The password is a convenience lock, not secure authentication.</p>
+<form id="play-form" class="creator-form">
+<label class="full">Play name<input name="name" maxlength="60" required placeholder="e.g. Shotgun sweep right"></label>
+<label>Formation<select name="formation">${formationOptions}</select></label>
+<label>Play type<select id="play-type" name="playType"><option value="run">Run</option><option value="pass">Pass</option></select></label>
+<label><span id="direction-label">Run direction</span><select name="direction"><option value="L">Left</option><option value="M">Middle</option><option value="R">Right</option></select></label>
+<label>Ball carrier / receiver<select id="carrier" name="carrier"><option value="qb">Quarterback</option><option value="rb">Running back</option><option value="wb">Wingback</option><option value="rw">Right wing</option><option value="wr">Wide receiver</option><option value="te">Tight end</option></select></label>
+<label>Down<select name="down"><option value="1">1st down</option><option value="2">2nd down</option><option value="3">3rd down</option><option value="4">4th down</option></select></label>
+<label>Distance (yards)<input name="distance" type="number" min="1" max="30" value="10" required></label>
+<label>Yards to goal<input name="yd" type="number" min="1" max="99" value="50" required></label>
+<label>Designed gain (yards)<input name="gain" type="number" min="-10" max="80" value="5" required></label>
+<label>Weather<select name="weather"><option>Clear</option><option>Rain</option><option>Snow</option><option>Windy</option></select></label>
+<label class="full">Coach's notes<textarea name="notes" maxlength="240" placeholder="Optional details or coaching notes"></textarea></label>
+<div class="creator-actions full"><button class="pri" type="submit">Save play</button></div>
+</form>
+<p id="creator-status" class="${isError?"creator-error":""}" aria-live="polite">${status}</p>
+<h3>Saved plays (${savedPlays.length})</h3><div id="saved-play-list" class="saved-play-list"></div>`;
+document.getElementById("creator-back").onclick=menu1;
+document.getElementById("play-type").onchange=()=>{
+const isPass=document.getElementById("play-type").value==="pass";
+document.getElementById("direction-label").textContent=isPass?"Pass direction":"Run direction";
+const carrier=document.getElementById("carrier");
+carrier.querySelector('[value="qb"]').disabled=isPass;
+if(isPass&&carrier.value==="qb")carrier.value="wr";
+};
+document.getElementById("play-form").addEventListener("submit",event=>{
+event.preventDefault();
+const data=Object.fromEntries(new FormData(event.currentTarget).entries());
+const play=buildCustomPlay(data),next=[...savedPlays,play];
+if(!persistSavedPlays(next)){renderCreator("Could not save in this browser. Check storage permissions or available space.",true);return}
+renderCreator("Play saved in this browser. Use Test play below to try it.");
+});
+document.getElementById("export-plays").onclick=()=>{
+const blob=new Blob([JSON.stringify(savedPlays,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+link.href=url;link.download="snapsight-custom-plays.json";link.click();URL.revokeObjectURL(url);
+};
+renderSavedPlays();
+}
+function renderSavedPlays(){
+const list=document.getElementById("saved-play-list");
+if(savedPlayLoadError){const warning=document.createElement("p");warning.className="creator-error";warning.textContent=savedPlayLoadError;list.appendChild(warning)}
+if(!savedPlays.length){const empty=document.createElement("p");empty.textContent="No custom plays saved yet.";list.appendChild(empty);return}
+savedPlays.forEach(play=>{
+const card=document.createElement("article"),title=document.createElement("h3"),details=document.createElement("p"),actions=document.createElement("div"),test=document.createElement("button"),remove=document.createElement("button");
+card.className="saved-play";title.textContent=play.name;details.textContent=`${play.formationName} · ${play.dd} · ${play.weather} · ${play.carrierName||play.ball[play.ball.length-1].w}`;
+actions.className="saved-play-actions";test.type="button";test.className="pri";test.textContent="Test play";test.onclick=()=>startCustomPlay(play);
+remove.type="button";remove.textContent="Delete";remove.onclick=()=>{
+if(!window.confirm(`Delete “${play.name}”?`))return;
+const next=savedPlays.filter(item=>item.id!==play.id);
+if(!persistSavedPlays(next)){renderCreator("Could not delete the play from this browser.",true);return}
+renderCreator("Play deleted.");
+};
+actions.append(test,remove);card.append(title,details,actions);list.appendChild(card);
+});
+}
+function buildCustomPlay(data){
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formation.st,type=data.playType,carrier=data.carrier,direction=data.direction;
+const start=(st[carrier]||S[carrier]).slice(),qb=(st.qb||S.qb).slice(),lane=direction==="L"?-1:direction==="R"?1:0;
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value)),end=[clamp(start[0]+lane*115,20,340),262+Number(data.gain)*7],mid=[clamp(start[0]+lane*55,20,340),Math.min(262,Math.max(start[1]+24,242))];
+const tr={},ans=type==="pass"?"P":direction;let ball;
+if(type==="pass"){
+tr.qb=[[2,2.7,[qb,[qb[0],qb[1]-9]]]];
+tr[carrier]=[[2,3.2,[start,[clamp(start[0]+lane*40,20,340),Math.min(290,start[1]+30)],end]]];
+ball=[{w:"qb",t:0},{w:carrier,t:2.8,f:3.15}];
+}else if(carrier==="qb"){
+tr.qb=[[2,4.6,[qb,mid,end]]];ball=[{w:"qb",t:0}];
+}else{
+tr.qb=[[2,2.5,[qb,[qb[0],qb[1]-7]]]];
+tr[carrier]=[[2.4,4.6,[start,mid,end]]];ball=[{w:"qb",t:0},{w:carrier,t:2.4,f:2.7}];
+}
+const carrierNames={qb:"quarterback",rb:"running back",wb:"wingback",rw:"right wing",wr:"wide receiver",te:"tight end"};
+const downNames={1:"1st",2:"2nd",3:"3rd",4:"4th"},dd=`${downNames[data.down]} & ${data.distance}`;
+const action=type==="pass"?`Pass ${direction==="M"?"up the middle":direction==="L"?"left":"right"}`:`Run ${direction==="M"?"up the middle":direction==="L"?"left":"right"}`;
+const note=`${action}; ${carrierNames[carrier]} gets the ball. Formation: ${formation.name}.${data.notes?` ${data.notes}`:""}`;
+return{id:`custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`,custom:true,name:data.name.trim(),carrierName:carrierNames[carrier],formationName:formation.name,weather:data.weather,dd,yd:Number(data.yd),ans,st,tr,ball,note};
+}
+function startCustomPlay(play){
+playSet=[play];order=[0];idx=0;score=0;document.getElementById("sc").textContent="Score 0";
+document.body.classList.remove("menu","creator");loadPlay();
+}
 const key=()=>cur.ans==="P"?"P":cur.ans+":"+(({qb:"Q",rb:"B"})[cur.ball[cur.ball.length-1].w]||"W");
-const lab=k=>k==="P"?"Pass":"Run "+({L:"left",R:"right",M:"up the middle"})[k[0]]+" ("+({Q:"QB",B:"RB",W:"Wing"})[k[2]]+")";
+const lab=k=>k==="P"?"Pass":"Run "+({L:"left",R:"right",M:"up the middle"})[k[0]]+" ("+(cur.custom?cur.carrierName:({Q:"QB",B:"RB",W:"Wing"})[k[2]])+")";
 function opts4(){const k=key(),s=new Set([k]);if(k==="P"){s.add("L:B");s.add("R:B");s.add("L:Q")}else{const d=k[0],c=k[2];s.add(d+":"+(c==="Q"?"B":"Q"));s.add((d==="L"?"R":"L")+":"+c);s.add("P")}
 const pool=["L:Q","R:Q","L:B","R:B","M:B","L:W","R:W"];while(s.size<4)s.add(pool[Math.random()*pool.length|0]);
 const a=[...s].slice(0,4);for(let i=3;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
@@ -228,21 +349,23 @@ function yds(){const w=cur.ball[cur.ball.length-1].w;if(tk)return Math.round((po
 function sit(){const m=/(\d)\w+ & (\d+)/.exec(cur.dd||"");if(!m)return"";const dn=+m[1],need=+m[2],g=yds();if(g>=need)return" First down.";if(dn===3)return cur.yd==null?" Short of the sticks. 4th down.":cur.yd>50?" Short of the sticks. 4th down, they punt.":" Short of the sticks. 4th down, they go for it.";if(dn===4)return" Stopped on 4th down. Turnover on downs.";return" Short of the sticks."}
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
-function loadPlay(){cur=PL[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;setBtns(true);document.getElementById("pn").textContent=(cur.n?"Film play "+cur.n+" · "+cur.dd+(cur.yd!=null?" · "+cur.yd+" to goal":""):"Play "+(idx+1)+" of "+PL.length);msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."+hint()}
+function loadPlay(){cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const title=cur.name||((cur.n?"Film play "+cur.n:"Play "+(idx+1)+" of "+playSet.length));document.getElementById("pn").textContent=[title,cur.dd,cur.yd!=null?cur.yd+" to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent=(cur.custom?cur.note+" ":"You have 3 seconds. Read the motion, then react to the backfield after the snap.")+(cur.custom?"":" "+hint())}
 function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are on both runs and passes. On Low, a late read still gets a stop or a PBU. On Hard, it gets punished.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
-function go2(d){dif=d;document.body.classList.remove("menu");newGame()}
-function menu1(){document.body.classList.add("menu");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Quarterback (coming soon)",()=>{},0,1]])}
+function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
+function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Dev play creator",renderPasswordGate]])}
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
 function menu3(){show("","Who are you facing?","Pick the offense. Each play gives you 3 seconds: read the motion, watch the backfield after the snap, and lock in your call.",[["Breck vs Concordia, Q1 (16 plays)",menu4,1]])}
-function shuf(){const a=PL.map((_,i)=>i);for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function newGame(){order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
+function shuf(){const a=playSet.map((_,i)=>i);for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){playSet=PL;order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
+function quitGame(){choice=null;phase="ready";menu1()}
+quitBtn.onclick=quitGame;
 function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt);
 if(a==="P"){const q=pos(id,e.f),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]);if(dd<=[95,60,45][dif]*Math.max(0,e.f-pt))df={e,tx:q[0],ty:q[1],near:true,pick:rt<=[2.6,2,1.6][dif]};else tk={id,t:Math.min(Math.max(e.f+.4,pt+dd/90),5.2),pass:1}}
 else{const st=[2.2,1.8,1.3][dif],gb=[2,5,9][dif],thr=rt<=1.5?244:rt<=st?258:262+7*(gb+3*Math.min(1,(rt-st)/1.2));let tt=4.6,f=0;for(let x=pt+.2;x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
-function finish(){const ok=choice===key();setBtns(false);msg.textContent="";const last=idx===PL.length-1;
+function finish(){const ok=choice===key();setBtns(false);msg.textContent="";const last=idx===playSet.length-1;
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{t=0;phase="anim";res.hidden=true}],[last?"See my score":"Next play",()=>{if(last)end();else{idx++;loadPlay()}},1]])}
-function end(){const v=score>=PL.length*.8?"You’re reading this offense like a veteran.":score>=PL.length*.6?"Solid. The wingback tricked you a few times, just like Friday night.":"The wingback got you. Run it again and watch what he does after the motion.";msg.textContent="";show("","Final: "+score+" of "+PL.length,v,[["Main menu",menu1],["Play again",newGame,1]])}
+function end(){const v=score>=playSet.length*.8?"You’re reading this offense like a veteran.":score>=playSet.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;show("","Final: "+score+" of "+playSet.length,v,[["Main menu",menu1],[playSet.length===1&&playSet[0].custom?"Test again":"Play again",()=>{if(playSet.length===1&&playSet[0].custom)startCustomPlay(playSet[0]);else newGame()},1]])}
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
 if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}if(t>=END){t=END;phase="done";finish()}}
 const rem=(phase==="ready"||phase==="pre")?3:(choice===null&&phase==="anim"?Math.max(0,[3,3,2.7][dif]-rt):0);tb.style.width=(rem/([3,3,2.7][dif])*100)+"%";tb.style.background=rem<1?"#ef4444":"#1f6b3a";tl.textContent=rem>0?rem.toFixed(1)+"s":"";if(cur)fp();requestAnimationFrame(loop)}
