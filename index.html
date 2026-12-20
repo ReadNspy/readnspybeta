@@ -74,6 +74,7 @@ body:not(.menu) main>#res{margin-top:8px}
 .route-editor h3{margin:0 0 4px;font-size:1rem}
 .route-editor p{font-size:.88rem!important;margin:0 0 8px!important}
 #route-canvas{display:block;width:100%;max-width:540px;height:auto;max-height:none;border:1px solid var(--line);touch-action:manipulation;cursor:crosshair}
+#route-canvas.moving{touch-action:none;cursor:grab}
 .player-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .player-pick{min-height:54px;padding:8px;font-size:.95rem}
 .player-pick[aria-pressed="true"]{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
@@ -148,9 +149,11 @@ const FORMATIONS=[
 ];
 const ROUTE_PLAYERS=[["qb","Quarterback"],["rb","Running back"],["wb","Wingback"],["rw","Right wing"],["wr","Wide receiver"],["te","Tight end"]];
 const ROUTE_COLORS={qb:"#facc15",rb:"#38bdf8",wb:"#fb7185",rw:"#a78bfa",wr:"#f97316",te:"#4ade80"};
+try{const stored=JSON.parse(localStorage.getItem("snapsight-custom-formations-v1")||"[]");if(Array.isArray(stored))stored.forEach(item=>{if(item&&typeof item.id==="string"&&typeof item.name==="string"&&item.st&&typeof item.st==="object")FORMATIONS.push({...item,custom:true})})}catch(error){console.error("Could not load saved formations.",error)}
 const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
 function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
-const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=2.7;
+const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=2.2,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
+let editorPositions={},movePlayersMode=false,dragPlayer=null;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
 try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved Snapsight plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
@@ -172,7 +175,7 @@ const pr={d1:"ol1",d2:"ol2",d3:"ol4",d4:"ol5"};
 for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m"&&(tk||df))p=mPos(t);if(pr[id]&&t>2){const o=O[pr[id]],u=Math.min(1,(t-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&t>2.3&&!pr[id])for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(t-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
 if(cur.bk&&t>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math.min(1,(t-2.3)/.5);O[o]=[O[o][0]+(E[d][0]+7-O[o][0])*u,O[o][1]+(E[d][1]-14-O[o][1])*u]}}
 for(const id in E){if(!pr[id]&&!(id==="m"&&(tk||df)))E[id][1]+=(pass?7:-13)*k}
-const cx=E.m[0],cy=E.m[1]+16-(tk&&!tk.pass?14*Math.min(1,Math.max(0,(t-tk.t+.25)/.25)):0),P=(x,y,z)=>{const d=cy-y;if(d<5)return null;const s=F/d;return{x:W/2+(x-cx)*s*1.5,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
+const cx=E.m[0],cy=E.m[1]+16-(tk&&!tk.pass?14*Math.min(1,Math.max(0,(t-tk.t+.25)/.25)):0),P=(x,y,z)=>{const d=cy-y;if(d<5)return null;const s=F/d;return{x:W/2+(x-cx)*s*1.65,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
 const shk=(tk&&t>tk.t&&t<tk.t+.3)?(Math.random()-.5)*6:0;c.save();c.translate(shk,shk);
 const sky=cur.weather==="Rain"?["#1b2c4d","#718198"]:cur.weather==="Snow"?["#596b7c","#d9e3eb"]:cur.weather==="Windy"?["#33435e","#d99b69"]:["#27356b","#f2a56b"];
 const g=c.createLinearGradient(0,0,0,H0);g.addColorStop(0,sky[0]);g.addColorStop(1,sky[1]);c.fillStyle=g;c.fillRect(-8,-8,W+16,H0+8);
@@ -186,7 +189,7 @@ for(let w=Math.floor((cy-600)/7)*7;w<cy-5;w+=7){const y=gy(w),s2=F/(cy-w);c.fill
 const seen=new Set(),pairs=[],eng={};let kk=0;for(let i=0;i<cur.ball.length;i++)if(cur.ball[i].t<=t)kk=i;const be=cur.ball[kk],car=(be.f&&t<be.f)?"":be.w;
 if(t>2.05){for(const d in pr){pairs.push([pr[d],d]);seen.add(pr[d]+"|"+d)}if(cur.bk&&t>2.3)for(const o in cur.bk){pairs.push([o,cur.bk[o]]);seen.add(o+"|"+cur.bk[o])}for(const o in O){if(o==="qb"||o===car)continue;for(const d in E){if(d!=="m"&&!seen.has(o+"|"+d)&&Math.hypot(O[o][0]-E[d][0],O[o][1]-E[d][1])<16){pairs.push([o,d]);seen.add(o+"|"+d)}}}}
 pairs.forEach(([o,d])=>{eng[o]=d;eng[d]=o});
-const fig0=(id,p,off)=>{const q=P(p[0],p[1],0);if(!q)return;const s=q.s*1.25,lm=/^(ol|d\d)/.test(id);let cr=1;if(lm)cr=eng[id]?.7:/^d\d/.test(id)?(t<2?.42:.42+.58*Math.min(1,(t-2)/.5)):(t<2?.6:.6+.4*Math.min(1,(t-2)/.4));
+const fig0=(id,p,off)=>{const q=P(p[0],p[1],0);if(!q)return;const s=q.s*1.1,lm=/^(ol|d\d)/.test(id);let cr=1;if(lm)cr=eng[id]?.7:/^d\d/.test(id)?(t<2?.42:.42+.58*Math.min(1,(t-2)/.5)):(t<2?.6:.6+.4*Math.min(1,(t-2)/.4));
 const x=q.x+(eng[id]?Math.sin(t*38+id.length*2)*.9*s:0),y=q.y,H=17.5*s*cr,sw=(t>2&&!eng[id])?Math.sin(t*16+id.length*1.7)*2.2*s:0;
 c.fillStyle=off?"#b9bcc2":"#101216";c.fillRect(x-3.9*s,y-.46*H,3*s,.46*H);c.fillRect(x+.9*s,y-.46*H,3*s,.46*H);
 c.fillStyle=off?"#ecece6":"#1b1d22";c.fillRect(x-5.2*s,y-.88*H,10.4*s,.44*H);
@@ -287,7 +290,7 @@ document.getElementById("dev-gate").addEventListener("submit",event=>{event.prev
 document.getElementById("gate-back").onclick=menu1;
 }
 function renderCreator(status="",isError=false){
-phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorBlockTargets={};selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorBlockTargets={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
 const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
 res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in Snapsight.</p>
 <div class="creator-actions"><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
@@ -305,14 +308,14 @@ res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in
 <label>Weather<select name="weather"><option>Clear</option><option>Rain</option><option>Snow</option><option>Windy</option></select></label>
 <label class="full">Coach's notes<textarea name="notes" maxlength="240" placeholder="Optional details or coaching notes"></textarea></label>
 <div class="route-editor">
-<h3>Set player routes and actions</h3><p>Tap a player button, choose Draw route, then click the field once for each route turn. Finish the route before choosing another player.</p>
+<h3>Set player routes and actions</h3><p>Press Move players, then drag any offensive player to build a formation (Save formation keeps it for later). Otherwise tap a player button, choose Draw route, then click the field once for each route turn. Finish the route before choosing another player.</p>
 <div class="creator-form">
 <div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
 <label id="block-target-wrap" class="full" hidden>Block assignment<select id="block-target"><option value="d1">Defensive end left</option><option value="d2">Defensive tackle left</option><option value="d3">Defensive tackle right</option><option value="d4">Defensive end right</option><option value="l1">Linebacker left</option><option value="l2">Linebacker right</option><option value="l3">Linebacker middle</option><option value="c1">Cornerback left</option><option value="s1">Safety</option><option value="c2">Cornerback right</option></select></label>
 </div>
 <canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas>
-<div class="route-action-bar"><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
-<div class="creator-actions"><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
+<div class="route-action-bar"><button id="move-players" type="button">Move players</button><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
+<div class="creator-actions"><button id="reset-positions" type="button">Reset positions</button><button id="save-formation" type="button">Save formation</button><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
 <p id="route-status" aria-live="polite">Choose a player, press Draw route, then click the field for each turn in the route.</p>
 </div>
 <div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
@@ -331,16 +334,26 @@ selectedRoutePlayer=carrier.value;syncRouteControls();
 const form=document.getElementById("play-form");
 form.querySelectorAll("select[name],input[name]").forEach(control=>control.addEventListener("change",()=>{
 if(control.name==="carrier")selectedRoutePlayer=control.value;
-if(control.name==="formation")editorRoutes={};
+if(control.name==="formation"){editorRoutes={};editorPositions={}}
 syncRouteControls();
 }));
 ROUTE_PLAYERS.forEach(([player,label])=>{const button=document.createElement("button");button.type="button";button.className="player-pick";button.dataset.player=player;button.textContent=label;button.setAttribute("aria-pressed",player===selectedRoutePlayer?"true":"false");button.onclick=()=>{finishRouteDrawing();selectedRoutePlayer=player;syncRouteControls()};document.getElementById("route-player-buttons").appendChild(button)});
 document.getElementById("draw-route").onclick=()=>{
-const data=editorData();editorActions[selectedRoutePlayer]="route";editorRoutes[selectedRoutePlayer]=[suggestedRouteFor(data,selectedRoutePlayer)[0]];routeDrawingMode=true;editorPreviewStarted=0;
+const data=editorData();editorActions[selectedRoutePlayer]="route";editorRoutes[selectedRoutePlayer]=[suggestedRouteFor(data,selectedRoutePlayer)[0]];routeDrawingMode=true;movePlayersMode=false;editorPreviewStarted=0;
 document.getElementById("route-status").textContent=`Click the field to add points to ${ROUTE_PLAYERS.find(([player])=>player===selectedRoutePlayer)?.[1]}'s route, then choose Finish route.`;
 syncRouteControls();
 };
 document.getElementById("finish-route").onclick=()=>finishRouteDrawing();
+document.getElementById("move-players").onclick=()=>{finishRouteDrawing();movePlayersMode=!movePlayersMode;document.getElementById("route-status").textContent=movePlayersMode?"Drag any offensive player to a new spot. Press Move players again when done.":"Move mode off.";syncRouteControls()};
+document.getElementById("reset-positions").onclick=()=>{editorPositions={};document.getElementById("route-status").textContent="Players reset to the formation.";drawRouteEditor()};
+document.getElementById("save-formation").onclick=()=>{
+const data=editorData(),name=(window.prompt("Name this formation:")||"").trim().slice(0,40);if(!name)return;
+const base=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=Object.fromEntries(Object.entries(formationStart(base)).map(([id,point])=>[id,point.map(Math.round)])),custom={id:`custom-formation-${Date.now().toString(36)}`,name:`${name} (custom)`,st,custom:true};
+const stored=FORMATIONS.filter(item=>item.custom).concat(custom);
+try{localStorage.setItem(FORMATIONS_KEY,JSON.stringify(stored))}catch(error){renderCreator("Could not save the formation in this browser.",true);return}
+FORMATIONS.push(custom);renderCreator(`Formation "${name}" saved. Pick it in the Formation list.`);
+document.querySelector('#play-form [name="formation"]').value=custom.id;syncRouteControls();
+};
 document.getElementById("undo-point").onclick=()=>{const route=editorRoutes[selectedRoutePlayer];if(routeDrawingMode&&route&&route.length>1){route.pop();document.getElementById("route-status").textContent=`Removed last point. ${route.length-1} points so far.`;drawRouteEditor()}};
 document.getElementById("player-block").onclick=()=>setPlayerAction("block");
 document.getElementById("player-stay").onclick=()=>setPlayerAction("stay");
@@ -380,7 +393,7 @@ actions.append(test,remove);card.append(title,details,actions);list.appendChild(
 });
 }
 function buildCustomPlay(data,drawnRoutes=editorRoutes,playerActions=editorActions,blockTargets=editorBlockTargets){
-const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formation.st,type=data.playType,carrier=data.carrier,direction=data.direction;
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formationStart(formation),type=data.playType,carrier=data.carrier,direction=data.direction;
 const routeFor=player=>drawnRoutes[player]?.length>1?drawnRoutes[player].map(point=>point.slice()):suggestedRouteFor(data,player);
 const tr={},bk={},ans=type==="pass"?"P":direction;let ball;
 for(const [player] of ROUTE_PLAYERS){
@@ -406,7 +419,7 @@ const note=`${action}; ${carrierNames[carrier]} gets the ball. ${behaviors}. For
 return{id:`custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`,custom:true,name:data.name.trim(),carrierName:carrierNames[carrier],formationName:formation.name,weather:data.weather,dd,yd:Number(data.yd),ans,st,tr,bk,ball,note};
 }
 function suggestedRouteFor(data,player=data.carrier){
-const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],carrier=data.carrier||"rb",start=(formation.st[player]||S[player]).slice(),lane=player===carrier?(data.direction==="L"?-1:data.direction==="R"?1:0):(start[0]<170?-1:start[0]>190?1:0);
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],carrier=data.carrier||"rb",start=(formationStart(formation)[player]).slice(),lane=player===carrier?(data.direction==="L"?-1:data.direction==="R"?1:0):(start[0]<170?-1:start[0]>190?1:0);
 const gain=Number.isFinite(Number(data.gain))?Number(data.gain):5,routeGain=player===carrier?gain:clamp(gain,6,16),end=[clamp(start[0]+lane*115,20,340),262+routeGain*7],mid=[clamp(start[0]+lane*55,20,340),Math.min(262,Math.max(start[1]+24,242))];
 return[start,mid,end];
 }
@@ -418,6 +431,7 @@ let remaining=total*clamp(progress,0,1);
 for(let i=0;i<lengths.length;i++){if(remaining<=lengths[i]||i===lengths.length-1){const fraction=lengths[i]?remaining/lengths[i]:1;return[points[i][0]+(points[i+1][0]-points[i][0])*fraction,points[i][1]+(points[i+1][1]-points[i][1])*fraction]}remaining-=lengths[i]}
 return points[points.length-1];
 }
+function formationStart(formation){return{...S,...formation.st,...editorPositions}}
 function editorData(){const form=document.getElementById("play-form");return form?Object.fromEntries(new FormData(form).entries()):null}
 function defaultPlayerAction(data,player){
 if(player===data.carrier)return"route";
@@ -426,11 +440,11 @@ return player==="qb"?"route":"block";
 }
 function playerActionFor(data,player){return player===data.carrier?"route":editorActions[player]||defaultPlayerAction(data,player)}
 function nearestBlockTarget(data,player){
-const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],start=formation.st[player]||S[player];
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],start=formationStart(formation)[player];
 return Object.keys(D).filter(id=>id!=="m").sort((a,b)=>Math.hypot(D[a][0]-start[0],D[a][1]-start[1])-Math.hypot(D[b][0]-start[0],D[b][1]-start[1]))[0];
 }
 function playerPathFor(data,player){
-const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],start=(formation.st[player]||S[player]).slice(),action=playerActionFor(data,player);
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],start=formationStart(formation)[player].slice(),action=playerActionFor(data,player);
 if(action==="block"){const target=editorBlockTargets[player]||nearestBlockTarget(data,player);return[start,D[target].slice()]}
 if(action==="stay")return[start,start.slice()];
 return editorRoutes[player]?.length>1?editorRoutes[player]:suggestedRouteFor(data,player);
@@ -442,8 +456,8 @@ document.querySelectorAll(".player-pick").forEach(button=>button.setAttribute("a
 blockWrap.hidden=action!=="block";
 blockSelect.value=editorBlockTargets[selectedRoutePlayer]||nearestBlockTarget(data,selectedRoutePlayer);
 const drawButton=document.getElementById("draw-route"),finishButton=document.getElementById("finish-route"),blockButton=document.getElementById("player-block"),stayButton=document.getElementById("player-stay");
-drawButton.classList.toggle("active",routeDrawingMode);finishButton.disabled=!routeDrawingMode;document.getElementById("undo-point").disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
-document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);
+drawButton.classList.toggle("active",routeDrawingMode);document.getElementById("move-players").classList.toggle("active",movePlayersMode);finishButton.disabled=!routeDrawingMode;document.getElementById("undo-point").disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
+document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);document.getElementById("route-canvas").classList.toggle("moving",movePlayersMode);
 drawRouteEditor();
 }
 function finishRouteDrawing(){
@@ -462,10 +476,10 @@ routeDrawingMode=false;editorActions[selectedRoutePlayer]=action;editorPreviewSt
 document.getElementById("route-status").textContent=action==="block"?"Choose a block assignment, or select another player.":"This player will stay in place.";
 syncRouteControls();
 }
-function editorScreenPoint(point){return[point[0],EDITOR_LINE_Y+(point[1]-262)/EDITOR_Y_SCALE]}
+function editorScreenPoint(point){return[180+(point[0]-180)*EDITOR_X_SPREAD,EDITOR_LINE_Y+(point[1]-262)/EDITOR_Y_SCALE]}
 function editorWorldPoint(event,canvas){
 const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*360/rect.width,y=(event.clientY-rect.top)*540/rect.height;
-return[clamp(x,8,352),262+(clamp(y,250,530)-EDITOR_LINE_Y)*EDITOR_Y_SCALE];
+return[180+(clamp(x,10,350)-180)/EDITOR_X_SPREAD,262+(clamp(y,150,530)-EDITOR_LINE_Y)*EDITOR_Y_SCALE];
 }
 function drawRouteEditor(timestamp=0){
 const canvas=document.getElementById("route-canvas"),data=editorData();if(!canvas||!data)return;
@@ -476,7 +490,7 @@ for(let y=0;y<540;y+=27){c.fillStyle=y%54===0?"rgba(18,73,35,.18)":"rgba(255,255
 c.strokeStyle="rgba(255,255,255,.8)";c.lineWidth=3;c.strokeRect(4,4,352,532);
 c.strokeStyle="#facc15";c.lineWidth=2;c.beginPath();c.moveTo(4,EDITOR_LINE_Y);c.lineTo(356,EDITOR_LINE_Y);c.stroke();
 c.fillStyle="rgba(255,255,255,.9)";c.font="bold 11px sans-serif";c.fillText("OFFENSE",10,18);c.fillText("YOUR DEFENSE",10,526);
-const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formation.st,carrier=data.carrier||"rb",labels={qb:"QB",rb:"RB",wb:"WB",rw:"RW",wr:"WR",te:"TE",ol1:"1",ol2:"2",ol3:"3",ol4:"4",ol5:"5"};
+const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formationStart(formation),carrier=data.carrier||"rb",labels={qb:"QB",rb:"RB",wb:"WB",rw:"RW",wr:"WR",te:"TE",ol1:"1",ol2:"2",ol3:"3",ol4:"4",ol5:"5"};
 for(const [player] of ROUTE_PLAYERS){
 const action=playerActionFor(data,player),points=playerPathFor(data,player),screenPoints=points.map(editorScreenPoint),selected=player===selectedRoutePlayer,color=action==="block"?"#ef4444":ROUTE_COLORS[player];
 if(action==="stay")continue;
@@ -485,13 +499,26 @@ if(screenPoints.length>1){const end=screenPoints[screenPoints.length-1],prev=scr
 if(selected&&routeDrawingMode)screenPoints.forEach(([x,y],index)=>{if(!index)return;c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle="#fff";c.fill();c.strokeStyle=color;c.lineWidth=2;c.stroke()});
 c.globalAlpha=1;
 }
-for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?15:12,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 9px sans-serif";c.fillText("YOU",x-12,y+27)}}
-for(const [id,fallback] of Object.entries(S)){const position=st[id]||fallback,[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?18:15,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 12px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
+for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?12:9.5,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 9px sans-serif";c.fillText("YOU",x-10,y+22)}}
+for(const id of Object.keys(S)){const position=st[id],[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?14:11,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
 const previewPoints=playerPathFor(data,editorPreviewPlayer);
 if(editorPreviewStarted){const progress=clamp((timestamp-editorPreviewStarted)/2200,0,1),[x,y]=editorScreenPoint(routePointAt(previewPoints,progress));c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fillStyle="#8b4a1b";c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();if(progress<1)requestAnimationFrame(drawRouteEditor);else{editorPreviewStarted=0;const status=document.getElementById("route-status");if(status)status.textContent="Route preview complete."}}
 }
 function setupRouteEditor(){
 const canvas=document.getElementById("route-canvas");if(!canvas)return;
+canvas.addEventListener("pointerdown",event=>{
+if(!movePlayersMode)return;
+const data=editorData(),st=formationStart(FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0]),rect=canvas.getBoundingClientRect(),px=(event.clientX-rect.left)*360/rect.width,py=(event.clientY-rect.top)*540/rect.height;
+let best=null,bestDist=22;for(const id of Object.keys(S)){const [x,y]=editorScreenPoint(st[id]),dist=Math.hypot(px-x,py-y);if(dist<bestDist){best=id;bestDist=dist}}
+if(!best)return;event.preventDefault();dragPlayer=best;selectedRoutePlayer=ROUTE_PLAYERS.some(([id])=>id===best)?best:selectedRoutePlayer;canvas.setPointerCapture?.(event.pointerId);syncRouteControls();
+});
+canvas.addEventListener("pointermove",event=>{
+if(!dragPlayer)return;event.preventDefault();
+const point=editorWorldPoint(event,canvas);point[1]=Math.min(point[1],258);editorPositions[dragPlayer]=point.map(Math.round);
+const route=editorRoutes[dragPlayer];if(route&&route.length)route[0]=editorPositions[dragPlayer].slice();
+drawRouteEditor();
+});
+const endDrag=()=>{dragPlayer=null};canvas.addEventListener("pointerup",endDrag);canvas.addEventListener("pointercancel",endDrag);
 canvas.addEventListener("pointerup",event=>{
 if(!routeDrawingMode||(event.pointerType==="mouse"&&event.button!==0))return;event.preventDefault();
 const route=editorRoutes[selectedRoutePlayer];if(!route||route.length>=240)return;
