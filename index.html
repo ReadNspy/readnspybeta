@@ -221,7 +221,7 @@ bub(31,"2nd & 10",49,14),
 {n:33,dd:"1st & 10",yd:19,ans:"M",st:F([242,254],[80,238],[45,254],[62,248],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[186,212]]]],rb:[[2,2.5,[[205,210],[188,213]]],[2.5,4,[[188,213],[183,250],[182,262],[182,297]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],bk:{te:"d4"},note:"Shotgun handoff up the middle out of trips. It gained 5."},
 {n:34,dd:"2nd & 5",yd:14,ans:"R",st:F([118,254],[290,236],[270,254],[300,250],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[184,212]]],[2.5,4.2,[[184,212],[230,240],[270,262],[290,339]]]],rb:[[2,2.7,[[205,210],[190,222]]]]},fk:[["rb",2.2,2.6]],ball:[{w:"qb",t:0}],bk:{rb:"d3",wb:"l2"},note:"QB keeper. He faked to the back and ran right behind the trips side. It gained 11."}];
 const PUBLISHED_PLAYS=[{
-id:"custom-mxwf6obk-ahchrg",custom:true,name:"trips left QB keep",
+id:"custom-mxwf6obk-ahchrg",custom:true,name:"trips left QB keep",n:38,
 carrierName:"quarterback",formationName:"Shotgun trips left (custom)",weather:"Clear",
 dd:"3rd & 3",yd:3,ans:"L",
 st:{ol1:[140,254],ol2:[160,254],ol3:[180,254],ol4:[200,254],ol5:[220,254],te:[242,254],rw:[45,254],wr:[94,253],qb:[180,210],rb:[155,211],wb:[126,236]},
@@ -719,7 +719,7 @@ return` Selection tendency: estimated ${run}% run / ${100-run}% pass, based on $
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
-function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);document.getElementById("pn").textContent="Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
+function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const filmNumber=cur.n??PUBLISHED_PLAYS.find(play=>play.id===cur.id)?.n;document.getElementById("pn").textContent="Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[filmNumber!=null?"Film play #"+filmNumber:"",cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
 function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are. React within about 0.6 seconds of the snap for your best result; the farther your timing is from the snap, the more yards you give up and the harder it is to break up or intercept a pass.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
 function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
 function menu1(){

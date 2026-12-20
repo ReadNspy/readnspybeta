@@ -15,6 +15,29 @@ function context(code, globals = {}) {
   return c;
 }
 
+test("the situation shows the original film number, including saved copies of play 38", () => {
+  const elements = { pn: {}, situation: {} };
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+    "\nlet cur,playSet,order=[0],idx=0,choice,tk,df,t,phase,rt; const res={},quitBtn={},msg={};\n" +
+    section("function loadPlay()", "function menu4()"),
+    {
+      document: { body: { classList: { remove() {} } }, getElementById: id => elements[id] },
+      opts4() {},
+      setBtns() {}
+    }
+  );
+  c.play = vm.runInContext("PQ[0]", c);
+  vm.runInContext("playSet=[play]; loadPlay()", c);
+  assert.match(elements.situation.textContent, /^Film play #17 · 1st & 10/);
+  c.play = vm.runInContext("({...PUBLISHED_PLAYS[0], n:undefined})", c);
+  vm.runInContext("playSet=[play]; loadPlay()", c);
+  assert.match(elements.situation.textContent, /^Film play #38 · 3rd & 3/);
+  c.play = { dd: "2nd & 5" };
+  vm.runInContext("playSet=[play]; loadPlay()", c);
+  assert.equal(elements.situation.textContent, "2nd & 5");
+});
+
 test("carriers move at a consistent speed after possession without a jump", () => {
   const c = context(
     section("const S=", "const FORMATIONS=") +
