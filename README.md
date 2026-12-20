@@ -1,6 +1,8 @@
 # Snapsight
 Football IQ game using real plays from real games
 
+The main menu offers **QB** (coming soon), **Linebacker**, and **Dev play creator**. Game plays animate behind the menus; reduced-motion settings keep the background still.
+
 ## Play creator
 
 Use **Move players** to drag offensive players and **Save formation** to keep custom formations (stored in the browser).

@@ -136,6 +136,25 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 .creator-header{gap:4px;margin-bottom:4px}
 .creator-header button{font-size:1rem;padding:9px 10px}
 }
+.menu{--bg:#08090b;--fg:#f5f5f3;--card:#17191c;--line:#555b61;--good:#5fd183;--bad:#f08670;color-scheme:dark;background:#08090b}
+.menu #cv{display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;object-fit:cover;pointer-events:none;z-index:0}
+.menu::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.74);pointer-events:none;z-index:1}
+.menu main>*:not(#cv){position:relative;z-index:2}
+.menu main>h1{color:#fff;text-transform:uppercase;letter-spacing:.12em}
+.menu main>.sub{color:#c6c9c7}
+.menu #res{color:var(--fg);background:rgba(7,8,10,.88);border-color:#353a3e}
+.menu:not(.creator) #res{background:transparent;border:0}
+.menu button{background:#17191c;color:#fff;border-color:#62686c}
+.menu button.pri{background:#1b3325;color:#fff;border-color:#597a64}
+.menu button:hover:not(:disabled){background:#30353a}
+.menu #res.main-menu .row{flex-direction:column;gap:0}
+.menu #res.main-menu .row button{background:transparent;color:#fff;border:0;border-bottom:1px solid #70777a;border-radius:0;text-align:left;font-size:1.35rem;padding:18px 12px}
+.menu #res.main-menu .row button:hover{background:rgba(255,255,255,.1)}
+.menu #res.main-menu .row button:first-child{font-family:Impact,"Arial Narrow",sans-serif;font-size:2.5rem;font-style:italic;letter-spacing:.08em}
+.menu #res.main-menu .row button:first-child::after{content:"COMING SOON";display:block;color:#c5ccbe;font:700 .7rem/1.4 "Trebuchet MS",sans-serif;font-style:normal;letter-spacing:.14em}
+body:not(.menu) #res{--good:#5fd183;--bad:#f08670;background:#101215;color:#f5f5f3;border-color:#555b61}
+body:not(.menu) #res button{background:#17191c;color:#fff;border-color:#62686c}
+@media(prefers-reduced-motion:reduce){.menu #cv{filter:brightness(.85)}}
 </style>
 </head>
 <body>
@@ -204,6 +223,8 @@ const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
 const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl"),quitBtn=document.getElementById("quit-game");
 let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pt=2,rt=0,dif=1,rs=0;
+let menuPlayIndex=0,menuTime=0,menuFrameRendered=false;
+const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function polyAt(p,f){let L=[],T=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);T+=d}let x=f*T;for(let i=0;i<L.length;i++){if(x<=L[i]||i==L.length-1){const u=L[i]?Math.min(1,x/L[i]):1;return[p[i][0]+(p[i+1][0]-p[i][0])*u,p[i][1]+(p[i+1][1]-p[i][1])*u]}x-=L[i]}return p[p.length-1]}
 function pos(id,tm){if(tk&&id===tk.id&&tm>tk.t)tm=tk.t;let c=(cur.st&&cur.st[id])||S[id];for(const g of (cur.tr[id]||[])){if(tm<g[0])return c;if(tm<g[1])return polyAt(g[2],(tm-g[0])/(g[1]-g[0]));c=g[2][g[2].length-1]}return c}
@@ -621,7 +642,7 @@ function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="L
 function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const title=cur.name||((cur.n?"Film play "+cur.n:"Play "+(idx+1)+" of "+playSet.length));document.getElementById("pn").textContent=[title,cur.dd,cur.yd!=null?cur.yd+" to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent=(cur.custom?cur.note+" ":"You have 3 seconds. Read the motion, then react to the backfield after the snap.")+(cur.custom?"":" "+hint())+tendencyText(cur,playSet)}
 function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are. React within about 0.6 seconds of the snap for your best result; the farther your timing is from the snap, the more yards you give up and the harder it is to break up or intercept a pass.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
 function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
-function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator","editing-play");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Dev play creator",renderPasswordGate]])}
+function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator","editing-play");show("","Choose your position","Step onto the field.",[["QB",()=>show("","QB","Quarterback gameplay is coming soon.",[["Back to menu",menu1]])],["Linebacker",menu2],["Dev play creator",renderPasswordGate]]);res.classList.add("main-menu")}
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
 function menu3(){show("","Who are you facing?",`Pick the offense. Calls are weighted by down, distance, and yards to goal. Your ${savedPlays.length} saved custom ${savedPlays.length===1?"play is":"plays are"} included in its run/pass tendencies.`,[[`Breck vs Concordia (${PL.length} film + ${savedPlays.length} custom)`,menu4,1]])}
 function shuf(){const remaining=playSet.map((_,i)=>i),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));while(remaining.length){const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];order.push(remaining.splice(index,1)[0])}return order}
@@ -635,7 +656,17 @@ opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===playSet.length-1;
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
 function end(){const v=score>=playSet.length*.8?"You’re reading this offense like a veteran.":score>=playSet.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;show("","Final: "+score+" of "+playSet.length,v,[["Main menu",menu1],[playSet.length===1&&playSet[0].custom?"Test again":"Play again",()=>{if(playSet.length===1&&playSet[0].custom)startCustomPlay(playSet[0]);else newGame()},1]])}
+function drawMenuBackground(dt){
+if(reduceMotion.matches&&menuFrameRendered)return;
+if(!reduceMotion.matches){menuTime+=dt;if(menuTime>=END){menuTime=0;menuPlayIndex=(menuPlayIndex+1)%PL.length}}
+const previousPlay=cur,previousTime=t,previousTackle=tk,previousDefense=df;
+cur=PL[menuPlayIndex];t=menuTime;tk=null;df=null;
+try{fp()}finally{cur=previousPlay;t=previousTime;tk=previousTackle;df=previousDefense}
+menuFrameRendered=true;
+}
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
+if(document.body.classList.contains("menu")){drawMenuBackground(dt);requestAnimationFrame(loop);return}
+menuFrameRendered=false;
 if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}if(t>=END){t=END;phase="done";finish()}}
 const rem=(phase==="ready"||phase==="pre")?3:(choice===null&&phase==="anim"?Math.max(0,[3,3,2.7][dif]-rt):0);tb.style.width=(rem/([3,3,2.7][dif])*100)+"%";tb.style.background=rem<1?"#ef4444":"#1f6b3a";tl.textContent=rem>0?rem.toFixed(1)+"s":"";if(cur)fp();requestAnimationFrame(loop)}
 order=shuf();idx=0;score=0;cur=PL[order[0]];setBtns(false);
