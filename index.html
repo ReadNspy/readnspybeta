@@ -83,7 +83,6 @@ body:not(.menu) main>#res{margin-top:8px}
 .route-action-bar button{flex:1;min-width:120px}
 .route-action-bar button.active{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .route-action-bar button:disabled{opacity:.5}
-#block-target-wrap[hidden]{display:none!important}
 .creator-notice{font-size:.84rem!important;opacity:.8}
 .creator-error{color:var(--bad);font-weight:700}
 .saved-play-list{display:grid;gap:8px;text-align:left}
@@ -155,7 +154,7 @@ function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof 
 const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=.9,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
 let creatorReturn=null,editorPositions={},movePlayersMode=false,dragPlayer=null;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
+let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
 try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved Snapsight plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
@@ -290,7 +289,7 @@ document.getElementById("dev-gate").addEventListener("submit",event=>{event.prev
 document.getElementById("gate-back").onclick=menu1;
 }
 function renderCreator(status="",isError=false){
-phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorBlockTargets={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
 const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
 res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in Snapsight.</p>
 <div class="creator-actions"><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
@@ -311,7 +310,6 @@ res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in
 <h3>Set player routes and actions</h3><p>Press Move players, then drag any offensive player to build a formation (Save formation keeps it for later). Otherwise tap a player button, choose Draw route, then click the field once for each route turn. Finish the route before choosing another player.</p>
 <div class="creator-form">
 <div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
-<label id="block-target-wrap" class="full" hidden>Block assignment<select id="block-target"><option value="d1">Defensive end left</option><option value="d2">Defensive tackle left</option><option value="d3">Defensive tackle right</option><option value="d4">Defensive end right</option><option value="l1">Linebacker left</option><option value="l2">Linebacker right</option><option value="l3">Linebacker middle</option><option value="c1">Cornerback left</option><option value="s1">Safety</option><option value="c2">Cornerback right</option></select></label>
 </div>
 <canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas>
 <div class="route-action-bar"><button id="move-players" type="button">Move players</button><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
@@ -348,8 +346,8 @@ document.getElementById("move-players").onclick=()=>{finishRouteDrawing();movePl
 document.getElementById("try-play").onclick=()=>{
 const data=editorData();if(!data.distance||!data.yd||data.gain===""){document.getElementById("route-status").textContent="Fill in distance, yards to goal and designed gain first.";return}
 finishRouteDrawing();data.name=(data.name||"").trim()||"Play test";
-creatorReturn={data:{...data,name:(data.name==="Play test"?"":data.name)},routes:JSON.parse(JSON.stringify(editorRoutes)),actions:{...editorActions},targets:{...editorBlockTargets},positions:JSON.parse(JSON.stringify(editorPositions)),selected:selectedRoutePlayer};
-startCustomPlay(buildCustomPlay(data,editorRoutes,editorActions,editorBlockTargets));
+creatorReturn={data:{...data,name:(data.name==="Play test"?"":data.name)},routes:JSON.parse(JSON.stringify(editorRoutes)),actions:{...editorActions},positions:JSON.parse(JSON.stringify(editorPositions)),selected:selectedRoutePlayer};
+startCustomPlay(buildCustomPlay(data,editorRoutes,editorActions));
 };
 document.getElementById("reset-positions").onclick=()=>{editorPositions={};document.getElementById("route-status").textContent="Players reset to the formation.";drawRouteEditor()};
 document.getElementById("save-formation").onclick=()=>{
@@ -363,13 +361,12 @@ document.querySelector('#play-form [name="formation"]').value=custom.id;syncRout
 document.getElementById("undo-point").onclick=()=>{const route=editorRoutes[selectedRoutePlayer];if(routeDrawingMode&&route&&route.length>1){route.pop();document.getElementById("route-status").textContent=`Removed last point. ${route.length-1} points so far.`;drawRouteEditor()}};
 document.getElementById("player-block").onclick=()=>setPlayerAction("block");
 document.getElementById("player-stay").onclick=()=>setPlayerAction("stay");
-document.getElementById("block-target").onchange=event=>{editorBlockTargets[selectedRoutePlayer]=event.target.value;drawRouteEditor()};
 document.getElementById("clear-route").onclick=()=>{finishRouteDrawing();delete editorRoutes[selectedRoutePlayer];editorPreviewStarted=0;document.getElementById("route-status").textContent="Suggested route restored.";drawRouteEditor()};
 document.getElementById("preview-route").onclick=()=>{editorPreviewPlayer=selectedRoutePlayer;editorPreviewStarted=performance.now();document.getElementById("route-status").textContent="Previewing the selected player's route.";requestAnimationFrame(drawRouteEditor)};
 setupRouteEditor();syncRouteControls();
 form.addEventListener("submit",event=>{
 event.preventDefault();
-const data=Object.fromEntries(new FormData(form).entries()),play=buildCustomPlay(data,editorRoutes,editorActions,editorBlockTargets),next=[...savedPlays,play],testAfterSave=event.submitter?.id==="save-test-play";
+const data=Object.fromEntries(new FormData(form).entries()),play=buildCustomPlay(data,editorRoutes,editorActions),next=[...savedPlays,play],testAfterSave=event.submitter?.id==="save-test-play";
 if(!persistSavedPlays(next)){renderCreator("Could not save in this browser. Check storage permissions or available space.",true);return}
 if(testAfterSave){startCustomPlay(play);return}
 renderCreator("Play saved in this browser. Use Test play below to try it.");
@@ -398,7 +395,7 @@ renderCreator("Play deleted.");
 actions.append(test,remove);card.append(title,details,actions);list.appendChild(card);
 });
 }
-function buildCustomPlay(data,drawnRoutes=editorRoutes,playerActions=editorActions,blockTargets=editorBlockTargets){
+function buildCustomPlay(data,drawnRoutes=editorRoutes,playerActions=editorActions){
 const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=formationStart(formation),type=data.playType,carrier=data.carrier,direction=data.direction;
 const routeFor=player=>drawnRoutes[player]?.length>1?drawnRoutes[player].map(point=>point.slice()):suggestedRouteFor(data,player);
 const tr={},bk={},ans=type==="pass"?"P":direction;let ball;
@@ -406,7 +403,7 @@ for(const [player] of ROUTE_PLAYERS){
 if(player===carrier)continue;
 const action=playerActions[player]||defaultPlayerAction(data,player),start=(st[player]||S[player]).slice();
 if(action==="route")tr[player]=[[2,4.6,routeFor(player)]];
-else if(action==="block")bk[player]=blockTargets[player]||nearestBlockTarget(data,player);
+else if(action==="block")bk[player]=nearestBlockTarget(data,player);
 else tr[player]=[[2,4.6,[start,start]]];
 }
 if(type==="pass"){
@@ -451,16 +448,14 @@ return Object.keys(D).filter(id=>id!=="m").sort((a,b)=>Math.hypot(D[a][0]-start[
 }
 function playerPathFor(data,player){
 const formation=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],start=formationStart(formation)[player].slice(),action=playerActionFor(data,player);
-if(action==="block"){const target=editorBlockTargets[player]||nearestBlockTarget(data,player);return[start,D[target].slice()]}
+if(action==="block"){const target=nearestBlockTarget(data,player);return[start,D[target].slice()]}
 if(action==="stay")return[start,start.slice()];
 return editorRoutes[player]?.length>1?editorRoutes[player]:suggestedRouteFor(data,player);
 }
 function syncRouteControls(){
 const data=editorData();if(!data)return;
-const isCarrier=selectedRoutePlayer===data.carrier,action=playerActionFor(data,selectedRoutePlayer),blockWrap=document.getElementById("block-target-wrap"),blockSelect=document.getElementById("block-target");
+const isCarrier=selectedRoutePlayer===data.carrier,action=playerActionFor(data,selectedRoutePlayer);
 document.querySelectorAll(".player-pick").forEach(button=>button.setAttribute("aria-pressed",button.dataset.player===selectedRoutePlayer?"true":"false"));
-blockWrap.hidden=action!=="block";
-blockSelect.value=editorBlockTargets[selectedRoutePlayer]||nearestBlockTarget(data,selectedRoutePlayer);
 const drawButton=document.getElementById("draw-route"),finishButton=document.getElementById("finish-route"),blockButton=document.getElementById("player-block"),stayButton=document.getElementById("player-stay");
 drawButton.classList.toggle("active",routeDrawingMode);document.getElementById("move-players").classList.toggle("active",movePlayersMode);finishButton.disabled=!routeDrawingMode;document.getElementById("undo-point").disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
 document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);document.getElementById("route-canvas").classList.toggle("moving",movePlayersMode);
@@ -479,7 +474,7 @@ function setPlayerAction(action){
 const data=editorData();if(!data)return;
 if(selectedRoutePlayer===data.carrier){document.getElementById("route-status").textContent="The ball carrier needs a route; choose another player to block or stay.";return}
 routeDrawingMode=false;editorActions[selectedRoutePlayer]=action;editorPreviewStarted=0;
-document.getElementById("route-status").textContent=action==="block"?"Choose a block assignment, or select another player.":"This player will stay in place.";
+document.getElementById("route-status").textContent=action==="block"?"This player will block the nearest defender.":"This player will stay in place.";
 syncRouteControls();
 }
 function editorScreenPoint(point){return[180+(point[0]-180)*EDITOR_X_SPREAD,EDITOR_LINE_Y+(point[1]-262)/EDITOR_Y_SCALE]}
@@ -542,7 +537,7 @@ const snap=creatorReturn;creatorReturn=null;renderCreator();if(!snap)return;
 const form=document.getElementById("play-form");
 for(const name of ["formation","playType","direction","carrier","down","distance","yd","gain","weather","name","notes"])if(form.elements[name]&&snap.data[name]!=null)form.elements[name].value=snap.data[name];
 document.getElementById("play-type").onchange();form.elements.carrier.value=snap.data.carrier;
-editorRoutes=snap.routes;editorActions=snap.actions;editorBlockTargets=snap.targets;editorPositions=snap.positions;selectedRoutePlayer=snap.selected;
+editorRoutes=snap.routes;editorActions=snap.actions;editorPositions=snap.positions;selectedRoutePlayer=snap.selected;
 document.getElementById("route-status").textContent="Welcome back. Adjust the play, try it again, or save it.";syncRouteControls();
 }
 function startCustomPlay(play){
