@@ -77,14 +77,44 @@ test("tendency explanation uses the actual fallback and weighted draw", () => {
   const order = c.shuf();
   assert.equal(order.length, 15);
   assert.equal(new Set(order.slice(0, 3)).size, 3);
-  const text = vm.runInContext("tendencyText(playSet[0],playSet)", c);
-  assert.match(text, /all 3 available plays/);
-  assert.match(text, /1 of 2 sampled runs were QB keepers/);
-  assert.match(text, /weights run versus pass, not specific run types/);
-  assert.match(text, /selection chance was \d+\.\d%/);
+  const text = vm.runInContext("tendencyText(playSet[1],playSet)", c);
+  assert.match(text, /3 available plays and a baseline estimate/);
+  assert.match(text, /QB keepers: 1\/2 sampled runs \(not separately weighted\)/);
+  assert.match(text, /Draw chance: \d+\.\d%/);
   vm.runInContext("selectionDetails=[]", c);
-  assert.match(vm.runInContext("tendencyText(playSet[0],playSet)", c), /selected directly for testing/);
+  assert.match(vm.runInContext("tendencyText(playSet[0],playSet)", c), /Creator test: selected directly/);
   assert.equal(c.playSituation({ yd: null }).yd, 50);
+});
+
+test("custom analysis removes old generated player lists but keeps coach notes", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+    "\nlet idx=0,selectionDetails=[]; const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));\n" +
+    section("function playSituation", "function hint")
+  );
+  const published = vm.runInContext("PUBLISHED_PLAYS[0]", c);
+  assert.equal(c.playNote(published), "Formation: Shotgun trips left (custom).");
+  assert.equal(c.playNote({ ...published, note: published.note + " Watch the guard." }),
+    "Formation: Shotgun trips left (custom). Watch the guard.");
+  assert.equal(c.playNote({ custom: true, formationName: "Spread", note: "Watch the wingback block." }),
+    "Formation: Spread. Watch the wingback block.");
+  assert.equal(c.playNote({ note: "Watch the pulling guard." }), "Watch the pulling guard.");
+});
+
+test("new custom plays store coach notes without generated player lists", () => {
+  const c = context(section("function buildCustomPlay", "function suggestedRouteFor"), {
+    FORMATIONS: [{ id: "spread", name: "Spread", st: { qb: [180, 210] } }],
+    S: { qb: [180, 210] },
+    ROUTE_PLAYERS: [["qb", "Quarterback"]],
+    editorRoutes: {},
+    editorActions: {},
+    formationStart: formation => formation.st,
+    suggestedRouteFor: () => [[180, 210], [180, 270]]
+  });
+  const data = { formation: "spread", playType: "run", carrier: "qb", direction: "M",
+    down: "1", distance: "10", yd: "50", weather: "Clear", name: "Keeper", notes: " Watch the guard. " };
+  const play = c.buildCustomPlay(data);
+  assert.equal(play.note, "Watch the guard.");
 });
 
 test("pass tackles require a reachable receiver, and escapes remain valid reads", () => {

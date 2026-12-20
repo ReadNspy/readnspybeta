@@ -60,6 +60,7 @@ body:not(.menu) main>#msg{grid-area:m;min-height:1.4em;margin:0}
 body:not(.menu) main>#btns{grid-area:o}
 body:not(.menu) main>#res{grid-area:r;margin:0;overflow:auto}
 body.game-over #btns{display:none}
+body.game-over #res p{white-space:pre-line}
 @media(max-width:600px){body:not(.menu) main{display:block;height:auto;min-height:100vh;min-height:100dvh;padding:8px 8px 208px}
 body:not(.menu) main>canvas{width:100%;height:auto;max-height:none;aspect-ratio:2.25/1;margin:8px 0}
 body:not(.menu) main>#btns{position:fixed;left:8px;right:8px;bottom:8px;z-index:4;padding:4px;background:var(--bg)}
@@ -555,9 +556,7 @@ tr[carrier]=[[2.4,4.6,routeFor(carrier)]];ball=[{w:"qb",t:0},{w:carrier,t:2.4,f:
 }
 const carrierNames={qb:"quarterback",rb:"running back",wb:"wingback",rw:"right wing",wr:"wide receiver",te:"tight end"};
 const downNames={1:"1st",2:"2nd",3:"3rd",4:"4th"},dd=`${downNames[data.down]} & ${data.distance}`;
-const action=type==="pass"?`Pass ${direction==="M"?"up the middle":direction==="L"?"left":"right"}`:`Run ${direction==="M"?"up the middle":direction==="L"?"left":"right"}`;
-const behaviors=ROUTE_PLAYERS.map(([player,label])=>`${label}: ${player===carrier?(type==="pass"?"receives the pass":"carries the ball"):(playerActions[player]||defaultPlayerAction(data,player))}`).join("; ");
-const note=`${action}; ${carrierNames[carrier]} gets the ball. ${behaviors}. Formation: ${formation.name}.${data.notes?` ${data.notes}`:""}`;
+const note=(data.notes||"").trim();
 return{id:`custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`,custom:true,name:data.name.trim(),carrierName:carrierNames[carrier],formationName:formation.name,weather:data.weather,dd,yd:Number(data.yd),ans,st,tr,bk,ball,note};
 }
 function suggestedRouteFor(data,player=data.carrier){
@@ -712,10 +711,18 @@ return(runs+prior*4)/(sample.length+4);
 }
 function tendencyText(play,plays){
 const {sample,level}=tendencySample(play,plays),run=Math.round(runTendency(play,plays)*100),runs=sample.filter(item=>item.play.ans!=="P"),keepers=runs.filter(item=>item.play.ball[item.play.ball.length-1].w==="qb").length,detail=selectionDetails[idx];
-if(!detail)return" This play was selected directly for testing, not by the tendency algorithm.";
-const assumptions=(!play.dd||play.yd==null||sample.some(item=>!item.play.dd||item.play.yd==null))?" Missing situations are estimated as 1st & 10 and/or midfield.":"";
-const sampleDescription=level==="all available plays"?`all ${sample.length} available plays`:`${sample.length} ${sample.length===1?"play":"plays"} matching ${level}`;
-return` Selection tendency: estimated ${run}% run / ${100-run}% pass, based on ${sampleDescription} plus a situation-based prior.${assumptions} ${keepers} of ${runs.length} sampled runs ${runs.length===1?"was":"were"} QB keepers; the algorithm weights run versus pass, not specific run types. This play's selection chance was ${(detail.chance*100).toFixed(1)}% among the plays available at that draw.`;
+if(!detail)return"Creator test: selected directly, not by the tendency algorithm.";
+const assumptions=(!play.dd||play.yd==null||sample.some(item=>!item.play.dd||item.play.yd==null))?" Missing situations use 1st & 10 and/or midfield.":"";
+const scope={"down and distance and field-position bands":"plays in similar situations","down and distance band":"plays with similar down and distance","down":"plays on the same down","all available plays":"available plays"}[level];
+const keeperDetail=play.ans!=="P"&&play.ball[play.ball.length-1].w==="qb"&&runs.length?` QB keepers: ${keepers}/${runs.length} sampled runs (not separately weighted).`:"";
+return`Tendency: ${run}% run / ${100-run}% pass estimated from ${sample.length} ${scope} and a baseline estimate.${assumptions}${keeperDetail} Draw chance: ${(detail.chance*100).toFixed(1)}%.`;
+}
+function playNote(play){
+let note=play.note||"";
+if(!play.custom)return note.trim();
+const marker=". Formation: "+play.formationName+".",end=note.indexOf(marker);
+if(play.formationName&&end>=0&&/^(Run|Pass) (left|right|up the middle); .+ gets the ball\. Quarterback: /.test(note))note=note.slice(end+marker.length).trim();
+return[play.formationName?"Formation: "+play.formationName+".":"",note.trim()].filter(Boolean).join(" ");
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
@@ -760,8 +767,8 @@ function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,
 if(a==="P"){const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else{const time=reachablePassTackle(id,catchTime,pt,a0);if(time!==null)tk={id,t:time,pass:1}}}
 else{const maxYards=[2,5,9][dif],thr=244+(1-quality)*(18+7*maxYards),possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t);let tt=Math.max(4.6,pt+.02,possession),f=0;for(let x=Math.max(pt+.2,possession);x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(.55+.65*quality)*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
-function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===order.length-1;
-show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+(cur.note||"")+sit()+tendencyText(cur,playSet),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
+function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===order.length-1,summary=[(speedTxt()+outcome()).trim(),["Play: "+lab(key())+".",playNote(cur),sit().trim()].filter(Boolean).join(" "),tendencyText(cur,playSet)].filter(Boolean).join("\n\n");
+show(ok?"ok":"no",ok?"Good read.":"Not quite.",summary,[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
 function end(){const v=score>=order.length*.8?"You’re reading this offense like a veteran.":score>=order.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;const testPlay=order.length===1&&playSet[order[0]].custom;show("","Final: "+score+" of "+order.length,v,[["Main menu",menu1],[testPlay?"Test again":"Play again",()=>{if(testPlay)startCustomPlay(playSet[order[0]]);else newGame()},1]])}
 function drawMenuBackground(dt){
 if(reduceMotion.matches&&menuFrameRendered)return;
