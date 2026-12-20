@@ -14,6 +14,7 @@ Custom plays are stored in the browser's local storage, not committed to the rep
 Saved custom plays also join the standard game. Published plays are built in for everyone; a browser-saved copy of a published play is not added twice. Each game selects 15 plays, weighted by run/pass tendencies for down, distance, and yards to goal. Plays are selected without repeats until the pool is exhausted. The original linebacker-perspective graphics stretch across the top of the game screen; answers stay in a fixed left-to-right bar at the bottom: run left, run middle, run right, pass. After a play finishes, the answers are replaced by the play analysis and next-play controls.
 
 For the best defensive result, react within about 0.6 seconds of the snap. Outcomes become less forgiving as reaction timing moves farther from the snap.
+The first-person view follows a pass after the throw and turns toward the ball carrier as a tackle approaches; it does not track the carrier during a handoff.
 
 ## Deployment
 

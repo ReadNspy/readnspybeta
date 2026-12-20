@@ -260,6 +260,22 @@ if(tm>=end||end<=2)return null;
 const center=pos("ol3",tm),qb=pos("qb",tm),u=clamp((tm-2)/(end-2),0,1);
 return{point:[center[0]+(qb[0]-center[0])*u,center[1]+(qb[1]-center[1])*u],height:2+6*u};
 }
+function cameraView(tm,defender){
+const baseX=D.m[0],baseY=defender[1]+16;
+let target=null,weight=0;
+const throwEvent=cur.ans==="P"&&cur.ball.length>1?cur.ball[cur.ball.length-1]:null;
+if(throwEvent?.f&&tm>=throwEvent.t&&!(df&&tm>=throwEvent.f)){
+target=tm<throwEvent.f?ballPos(tm):pos(throwEvent.w,tm);
+weight=clamp((tm-throwEvent.t)/.18,0,1);
+}
+if(tk&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
+target=pos(tk.id,tm);
+const start=Math.min(tk.t,Math.max(pt,tk.t-.5));
+weight=tm>=tk.t?1:clamp((tm-start)/Math.max(.001,tk.t-start),0,1);
+}
+if(!target)return{x:baseX,y:baseY};
+return{x:baseX+(target[0]-baseX)*weight,y:Math.max(baseY,target[1]+5+(13*weight))};
+}
 
 function dot(p,r,fill,stroke,w){ctx.beginPath();ctx.arc(p[0],p[1],r,0,7);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=w||1.5;ctx.strokeStyle=stroke;ctx.stroke()}
 function fp(){
@@ -270,7 +286,7 @@ const pr={d1:"ol1",d2:"ol2",d3:"ol4",d4:"ol5"};
 for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m"&&(tk||df))p=mPos(t);if(pr[id]&&t>2){const o=O[pr[id]],u=Math.min(1,(t-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&t>2.3&&!pr[id])for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(t-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
 if(cur.bk&&t>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math.min(1,(t-2.3)/.5);O[o]=[O[o][0]+(E[d][0]+7-O[o][0])*u,O[o][1]+(E[d][1]-14-O[o][1])*u]}}
 for(const id in E){if(!pr[id]&&!(id==="m"&&(tk||df)))E[id][1]+=(pass?7:-13)*k}
-const cx=E.m[0],cy=E.m[1]+16-(tk&&!tk.pass?14*Math.min(1,Math.max(0,(t-tk.t+.25)/.25)):0),P=(x,y,z)=>{const d=cy-y;if(d<5)return null;const s=F/d;return{x:W/2+(x-cx)*s*1.65,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
+const camera=cameraView(t,E.m),cx=camera.x,cy=camera.y,P=(x,y,z)=>{const d=cy-y;if(d<5)return null;const s=F/d;return{x:W/2+(x-cx)*s*1.65,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
 const shk=(tk&&t>tk.t&&t<tk.t+.3)?(Math.random()-.5)*6:0;c.save();c.translate(shk,shk);
 const sky=cur.weather==="Rain"?["#1b2c4d","#718198"]:cur.weather==="Snow"?["#596b7c","#d9e3eb"]:cur.weather==="Windy"?["#33435e","#d99b69"]:["#27356b","#f2a56b"];
 const g=c.createLinearGradient(0,0,0,H0);g.addColorStop(0,sky[0]);g.addColorStop(1,sky[1]);c.fillStyle=g;c.fillRect(-8,-8,W+16,H0+8);
