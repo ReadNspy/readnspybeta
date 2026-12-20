@@ -153,7 +153,7 @@ try{const stored=JSON.parse(localStorage.getItem("snapsight-custom-formations-v1
 const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
 function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
 const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=2.2,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
-let editorPositions={},movePlayersMode=false,dragPlayer=null;
+let creatorReturn=null,editorPositions={},movePlayersMode=false,dragPlayer=null;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
 try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved Snapsight plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
@@ -189,7 +189,7 @@ for(let w=Math.floor((cy-600)/7)*7;w<cy-5;w+=7){const y=gy(w),s2=F/(cy-w);c.fill
 const seen=new Set(),pairs=[],eng={};let kk=0;for(let i=0;i<cur.ball.length;i++)if(cur.ball[i].t<=t)kk=i;const be=cur.ball[kk],car=(be.f&&t<be.f)?"":be.w;
 if(t>2.05){for(const d in pr){pairs.push([pr[d],d]);seen.add(pr[d]+"|"+d)}if(cur.bk&&t>2.3)for(const o in cur.bk){pairs.push([o,cur.bk[o]]);seen.add(o+"|"+cur.bk[o])}for(const o in O){if(o==="qb"||o===car)continue;for(const d in E){if(d!=="m"&&!seen.has(o+"|"+d)&&Math.hypot(O[o][0]-E[d][0],O[o][1]-E[d][1])<16){pairs.push([o,d]);seen.add(o+"|"+d)}}}}
 pairs.forEach(([o,d])=>{eng[o]=d;eng[d]=o});
-const fig0=(id,p,off)=>{const q=P(p[0],p[1],0);if(!q)return;const s=q.s*1.1,lm=/^(ol|d\d)/.test(id);let cr=1;if(lm)cr=eng[id]?.7:/^d\d/.test(id)?(t<2?.42:.42+.58*Math.min(1,(t-2)/.5)):(t<2?.6:.6+.4*Math.min(1,(t-2)/.4));
+const fig0=(id,p,off)=>{const q=P(p[0],p[1],0);if(!q)return;const s=q.s*1.25,lm=/^(ol|d\d)/.test(id);let cr=1;if(lm)cr=eng[id]?.7:/^d\d/.test(id)?(t<2?.42:.42+.58*Math.min(1,(t-2)/.5)):(t<2?.6:.6+.4*Math.min(1,(t-2)/.4));
 const x=q.x+(eng[id]?Math.sin(t*38+id.length*2)*.9*s:0),y=q.y,H=17.5*s*cr,sw=(t>2&&!eng[id])?Math.sin(t*16+id.length*1.7)*2.2*s:0;
 c.fillStyle=off?"#b9bcc2":"#101216";c.fillRect(x-3.9*s,y-.46*H,3*s,.46*H);c.fillRect(x+.9*s,y-.46*H,3*s,.46*H);
 c.fillStyle=off?"#ecece6":"#1b1d22";c.fillRect(x-5.2*s,y-.88*H,10.4*s,.44*H);
@@ -315,7 +315,7 @@ res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in
 </div>
 <canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas>
 <div class="route-action-bar"><button id="move-players" type="button">Move players</button><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
-<div class="creator-actions"><button id="reset-positions" type="button">Reset positions</button><button id="save-formation" type="button">Save formation</button><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
+<div class="creator-actions"><button id="try-play" class="pri" type="button">Try play (1st person)</button><button id="reset-positions" type="button">Reset positions</button><button id="save-formation" type="button">Save formation</button><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
 <p id="route-status" aria-live="polite">Choose a player, press Draw route, then click the field for each turn in the route.</p>
 </div>
 <div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
@@ -345,6 +345,12 @@ syncRouteControls();
 };
 document.getElementById("finish-route").onclick=()=>finishRouteDrawing();
 document.getElementById("move-players").onclick=()=>{finishRouteDrawing();movePlayersMode=!movePlayersMode;document.getElementById("route-status").textContent=movePlayersMode?"Drag any offensive player to a new spot. Press Move players again when done.":"Move mode off.";syncRouteControls()};
+document.getElementById("try-play").onclick=()=>{
+const data=editorData();if(!data.distance||!data.yd||data.gain===""){document.getElementById("route-status").textContent="Fill in distance, yards to goal and designed gain first.";return}
+finishRouteDrawing();data.name=(data.name||"").trim()||"Play test";
+creatorReturn={data:{...data,name:(data.name==="Play test"?"":data.name)},routes:JSON.parse(JSON.stringify(editorRoutes)),actions:{...editorActions},targets:{...editorBlockTargets},positions:JSON.parse(JSON.stringify(editorPositions)),selected:selectedRoutePlayer};
+startCustomPlay(buildCustomPlay(data,editorRoutes,editorActions,editorBlockTargets));
+};
 document.getElementById("reset-positions").onclick=()=>{editorPositions={};document.getElementById("route-status").textContent="Players reset to the formation.";drawRouteEditor()};
 document.getElementById("save-formation").onclick=()=>{
 const data=editorData(),name=(window.prompt("Name this formation:")||"").trim().slice(0,40);if(!name)return;
@@ -531,6 +537,14 @@ drawRouteEditor();
 });
 document.getElementById("play-form").addEventListener("submit",()=>{editorPreviewStarted=0});
 }
+function restoreCreator(){
+const snap=creatorReturn;creatorReturn=null;renderCreator();if(!snap)return;
+const form=document.getElementById("play-form");
+for(const name of ["formation","playType","direction","carrier","down","distance","yd","gain","weather","name","notes"])if(form.elements[name]&&snap.data[name]!=null)form.elements[name].value=snap.data[name];
+document.getElementById("play-type").onchange();form.elements.carrier.value=snap.data.carrier;
+editorRoutes=snap.routes;editorActions=snap.actions;editorBlockTargets=snap.targets;editorPositions=snap.positions;selectedRoutePlayer=snap.selected;
+document.getElementById("route-status").textContent="Welcome back. Adjust the play, try it again, or save it.";syncRouteControls();
+}
 function startCustomPlay(play){
 playSet=[play];order=[0];idx=0;score=0;document.getElementById("sc").textContent="Score 0";
 document.body.classList.remove("menu","creator");loadPlay();
@@ -572,14 +586,14 @@ function menu2(){show("","Your defense","What defense are you running?",[["Conco
 function menu3(){show("","Who are you facing?",`Pick the offense. Calls are weighted by down, distance, and yards to goal. Your ${savedPlays.length} saved custom ${savedPlays.length===1?"play is":"plays are"} included in its run/pass tendencies.`,[[`Breck vs Concordia (${PL.length} film + ${savedPlays.length} custom)`,menu4,1]])}
 function shuf(){const remaining=playSet.map((_,i)=>i),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));while(remaining.length){const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];order.push(remaining.splice(index,1)[0])}return order}
 function newGame(){playSet=PL.concat(savedPlays);order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
-function quitGame(){choice=null;phase="ready";menu1()}
+function quitGame(){choice=null;phase="ready";if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
 function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
 if(a==="P"){const q=pos(id,e.f),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,e.f-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else tk={id,t:Math.min(Math.max(e.f+.4,pt+dd/90),5.2),pass:1}}
 else{const maxYards=[2,5,9][dif],thr=244+(1-quality)*(18+7*maxYards);let tt=4.6,f=0;for(let x=pt+.2;x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(.55+.65*quality)*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===playSet.length-1;
-show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?"See my score":"Next play",()=>{if(last)end();else{idx++;loadPlay()}},1]])}
+show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
 function end(){const v=score>=playSet.length*.8?"You’re reading this offense like a veteran.":score>=playSet.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;show("","Final: "+score+" of "+playSet.length,v,[["Main menu",menu1],[playSet.length===1&&playSet[0].custom?"Test again":"Play again",()=>{if(playSet.length===1&&playSet[0].custom)startCustomPlay(playSet[0]);else newGame()},1]])}
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
 if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}if(t>=END){t=END;phase="done";finish()}}
