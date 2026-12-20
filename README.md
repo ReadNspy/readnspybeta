@@ -11,10 +11,10 @@ Choose **Dev play creator** from the main menu and enter `Ben`. The play setting
 
 Custom plays are stored in the browser's local storage, not committed to the repository. Use **Download saved plays** to export a JSON backup. The password is included in the public game code, so it is only a convenience lock, not secure authentication.
 
-Saved custom plays also join the standard game. Calls are weighted by down, distance, and yards to goal, and the saved plays contribute to the offense's run/pass tendencies for similar situations. The original linebacker-perspective graphics stretch across the top of the game screen; answers stay in a fixed left-to-right bar at the bottom: run left, run middle, run right, pass. After a play finishes, the answers are replaced by the play analysis and next-play controls.
+Saved custom plays also join the standard game. Published plays are built in for everyone; a browser-saved copy of a published play is not added twice. Calls are weighted by down, distance, and yards to goal, and the plays contribute to the offense's run/pass tendencies for similar situations. The original linebacker-perspective graphics stretch across the top of the game screen; answers stay in a fixed left-to-right bar at the bottom: run left, run middle, run right, pass. After a play finishes, the answers are replaced by the play analysis and next-play controls.
 
 For the best defensive result, react within about 0.6 seconds of the snap. Outcomes become less forgiving as reaction timing moves farther from the snap.
 
 ## Deployment
 
-Pushing changes to `main` automatically deploys the game to GitHub Pages.
+Pushing changes to `main` triggers a GitHub Pages deployment. If the run requires action, the deployment can also be started manually from the Actions tab.

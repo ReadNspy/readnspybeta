@@ -215,7 +215,16 @@ bub(31,"2nd & 10",49,14),
 {n:32,dd:"1st & 10",yd:37,ans:"R",st:F([118,254],[290,236],[262,244],[278,252],Q,[155,210]),tr:{qb:[[2,2.5,[Q,[174,212]]]],rb:[[2,2.5,[[155,210],[172,213]]],[2.5,4.2,[[172,213],[225,240],[262,262],[300,300],[320,388]]]],wb:[[2,3,[[290,236],[272,262]]]],rw:[[2,3,[[262,244],[250,268]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],bk:{wb:"d4",rw:"l2"},note:"Shotgun handoff out of the bunch look. The back ran right off the blocks for 18."},
 {n:33,dd:"1st & 10",yd:19,ans:"M",st:F([242,254],[80,238],[45,254],[62,248],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[186,212]]]],rb:[[2,2.5,[[205,210],[188,213]]],[2.5,4,[[188,213],[183,250],[182,262],[182,297]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],bk:{te:"d4"},note:"Shotgun handoff up the middle out of trips. It gained 5."},
 {n:34,dd:"2nd & 5",yd:14,ans:"R",st:F([118,254],[290,236],[270,254],[300,250],Q,[205,210]),tr:{qb:[[2,2.5,[Q,[184,212]]],[2.5,4.2,[[184,212],[230,240],[270,262],[290,339]]]],rb:[[2,2.7,[[205,210],[190,222]]]]},fk:[["rb",2.2,2.6]],ball:[{w:"qb",t:0}],bk:{rb:"d3",wb:"l2"},note:"QB keeper. He faked to the back and ran right behind the trips side. It gained 11."}];
-let PL=PQ.concat(PL0.slice(0,7));
+const PUBLISHED_PLAYS=[{
+id:"custom-mxwf6obk-ahchrg",custom:true,name:"trips left QB keep",
+carrierName:"quarterback",formationName:"Shotgun trips left (custom)",weather:"Clear",
+dd:"3rd & 3",yd:3,ans:"L",
+st:{ol1:[140,254],ol2:[160,254],ol3:[180,254],ol4:[200,254],ol5:[220,254],te:[242,254],rw:[45,254],wr:[94,253],qb:[180,210],rb:[155,211],wb:[126,236]},
+tr:{qb:[[2,4.6,[[180,210],[120.22140221402213,251.1600985221675],[93.09963099630995,333.1576354679803]]]]},
+bk:{rb:"d1",wb:"d1",rw:"l1",wr:"l1",te:"l2"},ball:[{w:"qb",t:0}],
+note:"Run left; quarterback gets the ball. Quarterback: carries the ball; Running back: block; Wingback: block; Right wing: block; Wide receiver: block; Tight end: block. Formation: Shotgun trips left (custom)."
+}];
+let PL=PQ.concat(PL0.slice(0,7),PUBLISHED_PLAYS);
 const FORMATIONS=[
 {id:"wing-t",name:"Wing-T (under center)",st:S},
 {id:"shotgun-spread",name:"Shotgun spread",st:PL0[6].st},
@@ -649,7 +658,7 @@ return(runs+prior*4)/(sample.length+4);
 }
 function tendencyText(play,plays){
 const situation=playSituation(play),run=Math.round(runTendency(play,plays)*100),custom=plays.filter(candidate=>candidate.custom).length;
-return` Tendency for ${situation.down}${situation.down===1?"st":situation.down===2?"nd":situation.down===3?"rd":"th"} & ${situation.distance}, ${situation.yd} to goal: ${run}% run / ${100-run}% pass. Includes ${custom} saved custom ${custom===1?"play":"plays"}.`;
+return` Tendency for ${situation.down}${situation.down===1?"st":situation.down===2?"nd":situation.down===3?"rd":"th"} & ${situation.distance}, ${situation.yd} to goal: ${run}% run / ${100-run}% pass. Includes ${custom} custom ${custom===1?"play":"plays"}.`;
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
@@ -676,9 +685,10 @@ res.innerHTML=`<p class="how-eyebrow">From film to field</p>
 document.getElementById("how-back").onclick=menu1;
 }
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
-function menu3(){show("","Who are you facing?",`Pick the offense. Calls are weighted by down, distance, and yards to goal. Your ${savedPlays.length} saved custom ${savedPlays.length===1?"play is":"plays are"} included in its run/pass tendencies.`,[[`Breck vs Concordia (${PL.length} film + ${savedPlays.length} custom)`,menu4,1]])}
+function unpublishedSavedPlays(){const publishedIds=new Set(PUBLISHED_PLAYS.map(play=>play.id));return savedPlays.filter(play=>!publishedIds.has(play.id))}
+function menu3(){const local=unpublishedSavedPlays().length;show("","Who are you facing?",`Pick the offense. Calls are weighted by down, distance, and yards to goal. Published plays and ${local} additional saved custom ${local===1?"play are":"plays are"} included in its run/pass tendencies.`,[[`Breck vs Concordia (${PL.length} built-in + ${local} saved)`,menu4,1]])}
 function shuf(){const remaining=playSet.map((_,i)=>i),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));while(remaining.length){const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];order.push(remaining.splice(index,1)[0])}return order}
-function newGame(){playSet=PL.concat(savedPlays);order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
+function newGame(){playSet=PL.concat(unpublishedSavedPlays());order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
 function quitGame(){choice=null;phase="ready";if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
 function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
