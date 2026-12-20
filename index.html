@@ -152,7 +152,7 @@ const ROUTE_COLORS={qb:"#facc15",rb:"#38bdf8",wb:"#fb7185",rw:"#a78bfa",wr:"#f97
 try{const stored=JSON.parse(localStorage.getItem("snapsight-custom-formations-v1")||"[]");if(Array.isArray(stored))stored.forEach(item=>{if(item&&typeof item.id==="string"&&typeof item.name==="string"&&item.st&&typeof item.st==="object")FORMATIONS.push({...item,custom:true})})}catch(error){console.error("Could not load saved formations.",error)}
 const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
 function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
-const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=2.2,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
+const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=.9,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
 let creatorReturn=null,editorPositions={},movePlayersMode=false,dragPlayer=null;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
@@ -505,8 +505,8 @@ if(screenPoints.length>1){const end=screenPoints[screenPoints.length-1],prev=scr
 if(selected&&routeDrawingMode)screenPoints.forEach(([x,y],index)=>{if(!index)return;c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle="#fff";c.fill();c.strokeStyle=color;c.lineWidth=2;c.stroke()});
 c.globalAlpha=1;
 }
-for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?12:9.5,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 9px sans-serif";c.fillText("YOU",x-10,y+22)}}
-for(const id of Object.keys(S)){const position=st[id],[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?14:11,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
+for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?9.5:7.5,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 9px sans-serif";c.fillText("YOU",x-10,y+19)}}
+for(const id of Object.keys(S)){const position=st[id],[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?10.5:8.5,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 9px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
 const previewPoints=playerPathFor(data,editorPreviewPlayer);
 if(editorPreviewStarted){const progress=clamp((timestamp-editorPreviewStarted)/2200,0,1),[x,y]=editorScreenPoint(routePointAt(previewPoints,progress));c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fillStyle="#8b4a1b";c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();if(progress<1)requestAnimationFrame(drawRouteEditor);else{editorPreviewStarted=0;const status=document.getElementById("route-status");if(status)status.textContent="Route preview complete."}}
 }
