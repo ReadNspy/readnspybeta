@@ -1,0 +1,111 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const vm = require("node:vm");
+
+const source = readFileSync("index.html", "utf8");
+function section(start, end) {
+  const first = source.indexOf(start), last = source.indexOf(end, first);
+  if (first < 0 || last < 0) throw new Error(`Missing section: ${start}`);
+  return source.slice(first, last);
+}
+function context(code, globals = {}) {
+  const c = vm.createContext({ ...globals });
+  vm.runInContext(code, c);
+  return c;
+}
+
+test("carriers move at a consistent speed after possession without a jump", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+    "\nlet cur,tk=null;\n" +
+    section("function polyAt", "function ballPos")
+  );
+  const plays = vm.runInContext("PL", c);
+  for (const play of plays) {
+    c.play = play;
+    vm.runInContext("cur=play", c);
+    const event = play.ball.at(-1);
+    const start = event.w === "qb"
+      ? Math.max(2, ...(play.fk || []).map(fake => fake[2]))
+      : (event.f ?? event.t);
+    const atStart = c.pos(event.w, start);
+    const justAfter = c.pos(event.w, start + 0.00001);
+    assert.ok(Math.hypot(justAfter[0] - atStart[0], justAfter[1] - atStart[1]) < 0.001, play.note);
+    for (let time = start; time < 5.39; time += 0.05) {
+      const a = c.pos(event.w, time), b = c.pos(event.w, time + 0.05);
+      assert.ok(a.every(Number.isFinite) && b.every(Number.isFinite), play.note);
+      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) <= 4.001, play.note);
+    }
+  }
+});
+
+test("tendency explanation uses the actual fallback and weighted draw", () => {
+  const c = context(
+    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet;\n" +
+    section("function playSituation", "function hint") +
+    section("function shuf", "function newGame")
+  );
+  vm.runInContext(`playSet=[
+    {dd:"1st & 10",yd:50,ans:"P",ball:[{w:"wr"}]},
+    {dd:"1st & 10",yd:49,ans:"M",ball:[{w:"qb"}]},
+    {dd:"2nd & 2",yd:3,ans:"M",ball:[{w:"rb"}]}
+  ];`, c);
+  const order = c.shuf();
+  assert.equal(order.length, 15);
+  assert.equal(new Set(order.slice(0, 3)).size, 3);
+  const text = vm.runInContext("tendencyText(playSet[0],playSet)", c);
+  assert.match(text, /all 3 available plays/);
+  assert.match(text, /1 of 2 sampled runs were QB keepers/);
+  assert.match(text, /weights run versus pass, not specific run types/);
+  assert.match(text, /selection chance was \d+\.\d%/);
+  vm.runInContext("selectionDetails=[]", c);
+  assert.match(vm.runInContext("tendencyText(playSet[0],playSet)", c), /selected directly for testing/);
+  assert.equal(c.playSituation({ yd: null }).yd, 50);
+});
+
+test("pass tackles require a reachable receiver, and escapes remain valid reads", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80, TACKLE_REACH=12; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
+    section("function reachablePassTackle", "opts.forEach(o=>") +
+    section("function outcome()", "function draw()"),
+    {
+      target: [300, 300],
+      pos: () => c.target,
+      mDef: () => [165, 286],
+      key: () => "P",
+      snapTimingQuality: () => 1,
+      setBtns: () => {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  c.pick("P");
+  assert.ok(vm.runInContext("tk && tk.pass && tk.t <= END", c));
+  assert.match(c.outcome(), /made the tackle/);
+  vm.runInContext("choice=null; t=4.8; score=0;", c);
+  c.target = [500, 300];
+  c.pick("P");
+  assert.equal(vm.runInContext("tk", c), null);
+  assert.equal(vm.runInContext("df", c), null);
+  assert.match(c.outcome(), /out of reach/);
+  assert.equal(vm.runInContext("score", c), 1);
+});
+
+test("a run cannot be tackled before the handoff is complete", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80, TACKLE_REACH=12; let choice=null,phase='anim',t=2,pt=2,rt=1.5,rs=0,tk=null,df=null,dif=0,score=0; const cur={ans:'M',ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.7}]};\n" +
+    section("function reachablePassTackle", "opts.forEach(o=>"),
+    {
+      pos: () => [165, 300],
+      mDef: () => [165, 286],
+      key: () => "M:B",
+      snapTimingQuality: () => 1,
+      setBtns: () => {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  c.pick("M:B");
+  assert.ok(vm.runInContext("tk.t >= cur.ball[1].f", c));
+});

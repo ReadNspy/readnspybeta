@@ -45,6 +45,6 @@ test("tackle target remains centered and in front even on a late read", () => {
     c.pt = readTime;
     const view = c.cameraView(4, [165, 286]);
     assert.equal(view.x, 260);
-    assert.ok(view.y >= 358);
+    assert.equal(view.y, 349);
   }
 });

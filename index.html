@@ -33,7 +33,7 @@ button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .row button{flex:1;font-size:1.3rem;padding:22px}
 .row.col{flex-direction:column}
 #quit-game{font-size:1rem;padding:10px 14px;white-space:nowrap}
-.menu .bar,.menu canvas,.menu .timer,.menu #btns,.menu #msg{display:none}
+.menu .bar,.menu #situation,.menu canvas,.menu .timer,.menu #btns,.menu #msg{display:none}
 .menu main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:600px}
 .menu.creator main{justify-content:flex-start;padding-top:24px}
 .menu h1,.menu .sub{text-align:center}
@@ -49,7 +49,9 @@ button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .opt .pk{flex:1;min-width:0;font-size:clamp(1rem,1.5vw,1.3rem);min-height:96px;padding:10px 4px;line-height:1.15}
 .opt .x{width:58px;padding:0;font-size:1.4rem;min-height:72px}
 .opt.out .pk{text-decoration:line-through;opacity:.4}
-body:not(.menu) main{box-sizing:border-box;width:100%;max-width:none;height:100vh;height:100dvh;margin:0;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"h" "s" "b" "r" "c" "m" "o";gap:5px;align-items:stretch;align-content:stretch}
+body:not(.menu) main{box-sizing:border-box;width:100%;max-width:none;height:100vh;height:100dvh;margin:0;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"situation" "h" "s" "b" "r" "c" "m" "o";gap:5px;align-items:stretch;align-content:stretch}
+body:not(.menu) main>#situation{grid-area:situation;box-sizing:border-box;width:100%;padding:8px 12px;border-radius:8px;background:#17191c;color:#fff;text-align:center;font-size:clamp(1.2rem,2.4vw,2rem);font-weight:900;line-height:1.2}
+body:not(.menu) main>h1,body:not(.menu) main>.sub{display:none}
 body:not(.menu) main>h1{grid-area:h}
 body:not(.menu) main>.sub{grid-area:s}
 body:not(.menu) main>.bar{grid-area:b}
@@ -175,6 +177,7 @@ body:not(.menu) #res button{background:#17191c;color:#fff;border-color:#62686c}
 <main>
 <h1>ReadNspy</h1>
 <p class="sub">Test your vision. Real plays, real games.</p>
+<div id="situation" aria-label="Game situation"></div>
 <div class="bar"><span id="pn">Play 1 of 8</span><span id="sc">Score 0</span><button id="quit-game" type="button" hidden>Quit game</button></div>
 <div id="res" hidden></div>
 <canvas id="cv" width="2160" height="960" aria-label="Linebacker's wide-angle view of the offense lining up and running the play"></canvas>
@@ -194,6 +197,7 @@ const MA=[0,2,[[98,230],[170,224]]];
 const LB={L:"run left",M:"run up the middle",R:"run right",P:"pass"};
 const END=5.4;
 const GAME_LENGTH=15;
+const CARRIER_SPEED=80,DEFENDER_SPEED=80,TACKLE_REACH=12;
 const PL0=[
 {ans:"R",tr:{wb:[MA,[2,2.55,[[170,224],[186,226]]],[2.55,4,[[186,226],[250,226],[282,300],[287,400]]]],qb:[[2,2.55,[[180,232],[186,228]]]],rb:[[2,3.2,[[180,205],[230,240],[270,300]]]]},ball:[{w:"qb",t:0},{w:"wb",t:2.55,f:2.8}],n:3,dd:"1st & 10",bk:{rb:"l2",te:"d1"},note:"The wingback came across, took the handoff and kept going right. Remember this motion."},
 {ans:"M",tr:{wb:[MA,[2,3,[[170,224],[200,250],[215,275]]]],qb:[[2,2.5,[[180,232],[180,226]]]],rb:[[2,2.5,[[180,205],[180,222]]],[2.5,3.9,[[180,222],[180,262],[180,300],[182,400]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],n:4,dd:"2nd & 10",bk:{wb:"d4",te:"d1"},note:"Same motion as play 1, but this time the wingback turned into a blocker and the back ran up the middle."},
@@ -247,11 +251,29 @@ const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
 const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl"),quitBtn=document.getElementById("quit-game");
 let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pt=2,rt=0,dif=1,rs=0;
+let selectionDetails=[];
 let menuPlayIndex=0,menuTime=0,menuFrameRendered=false;
 const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function polyAt(p,f){let L=[],T=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);T+=d}let x=f*T;for(let i=0;i<L.length;i++){if(x<=L[i]||i==L.length-1){const u=L[i]?Math.min(1,x/L[i]):1;return[p[i][0]+(p[i+1][0]-p[i][0])*u,p[i][1]+(p[i+1][1]-p[i][1])*u]}x-=L[i]}return p[p.length-1]}
-function pos(id,tm){if(tk&&id===tk.id&&tm>tk.t)tm=tk.t;let c=(cur.st&&cur.st[id])||S[id];for(const g of (cur.tr[id]||[])){if(tm<g[0])return c;if(tm<g[1])return polyAt(g[2],(tm-g[0])/(g[1]-g[0]));c=g[2][g[2].length-1]}return c}
+function rawPos(id,tm){let c=(cur.st&&cur.st[id])||S[id];for(const g of (cur.tr[id]||[])){if(tm<g[0])return c;if(tm<g[1])return polyAt(g[2],(tm-g[0])/(g[1]-g[0]));c=g[2][g[2].length-1]}return c}
+function pos(id,tm){
+if(tk&&id===tk.id&&tm>tk.t)tm=tk.t;
+const final=cur.ball[cur.ball.length-1],start=final.w==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(final.f??final.t);
+if(id!==final.w||tm<=start)return rawPos(id,tm);
+const segments=cur.tr[id]||[],points=[rawPos(id,start)];let first=null;
+for(const [begin,end,path] of segments){
+if(end<=start||path.length<2)continue;
+if(first===null)first=Math.max(start,begin);
+const lengths=[];let total=0;for(let i=1;i<path.length;i++){const len=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);lengths.push(len);total+=len}
+let cut=Math.max(0,Math.min(1,(start-begin)/(end-begin)))*total;
+for(let i=0;i<lengths.length;i++){if(cut>=lengths[i]){cut-=lengths[i];continue}points.push(path[i+1]);cut=0}
+}
+if(first===null||tm<=first)return points[0];
+let distance=(tm-first)*CARRIER_SPEED;
+for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(distance<=len)return len?[a[0]+(b[0]-a[0])*distance/len,a[1]+(b[1]-a[1])*distance/len]:b;distance-=len}
+return points[points.length-1];
+}
 function ballPos(tm){let k=0;for(let i=0;i<cur.ball.length;i++)if(cur.ball[i].t<=tm)k=i;const e=cur.ball[k];if(e.f&&tm>=e.f&&df&&df.pick){const q=pos(e.w,e.f);return[q[0]-8,q[1]]}if(e.f&&tm>=e.f&&df&&df.near){const q=pos(e.w,e.f),u=Math.min(1,(tm-e.f)/.4);return[q[0]-22*u,q[1]-20*u]}if(!e.f||tm>=e.f)return pos(e.w,tm);const a=pos(cur.ball[k-1].w,e.t),b=pos(e.w,tm),u=(tm-e.t)/(e.f-e.t);return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]}
 function snapBallVisual(tm){
 if(cur.ball[0].w!=="qb")return null;
@@ -272,6 +294,8 @@ if(tk&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
 target=pos(tk.id,tm);
 const start=Math.min(tk.t,Math.max(pt,tk.t-.5));
 weight=tm>=tk.t?1:clamp((tm-start)/Math.max(.001,tk.t-start),0,1);
+const initialY=Math.max(baseY,target[1]+5);
+return{x:baseX+(target[0]-baseX)*weight,y:initialY+(target[1]+9-initialY)*weight};
 }
 if(!target)return{x:baseX,y:baseY};
 return{x:baseX+(target[0]-baseX)*weight,y:Math.max(baseY,target[1]+5+(13*weight))};
@@ -351,10 +375,9 @@ function gainY(){return Math.round((pos(tk.id,tk.t)[1]-262)/7)}
 function fx(s,p){ctx.save();ctx.font="900 30px sans-serif";ctx.textAlign="center";ctx.lineWidth=6;ctx.lineJoin="round";ctx.strokeStyle="#000";ctx.fillStyle="#facc15";ctx.strokeText(s,540,150);ctx.fillText(s,540,150);ctx.restore()}
 function mDef(tm){const kk=tm>2?Math.min(1,(tm-2)/.5):0,bb=ballPos(tm);return[165+(bb[0]-165)*.18*kk,286+((cur.ans==="P"&&!cur.pa)?5:-6)*kk]}
 function mPos(tm){if(tm<pt)return mDef(tm);const a=mDef(pt);
-if(tk){const g=pos(tk.id,tk.t),u=Math.min(1,(tm-pt)/(tk.t-pt));return[a[0]+(g[0]-a[0])*u,a[1]+(Math.min(g[1]+2,a[1])-a[1])*u]}
-const dr=[170,330];if(tm<pt)return a;{const u=Math.min(1,(tm-pt)/(df.e.f-pt));return[a[0]+(df.tx-8-a[0])*u,a[1]+(df.ty-a[1])*u]}if(0){const u=(tm-pt)/(T1-pt);return[a[0]+(dr[0]-a[0])*u,a[1]+(dr[1]-a[1])*u]}
-if(df.near){const u=Math.min(1,(tm-T1)/(df.e.f-T1));return[dr[0]+(df.tx-8-dr[0])*u,dr[1]+(df.ty-dr[1])*u]}return dr}
-function outcome(){if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.pass?"The ball was out of your reach, but you came up and made the tackle after the catch. ":gainY()<0?"You read it before the snap and blew it up for a loss. ":gainY()<=2?"You read it fast and stuffed it at the line. ":"You read it, but late. They got "+gainY()+" yards. ";return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
+if(tk){const g=pos(tk.id,tk.t),u=tm>=tk.t?1:clamp((tm-pt)/Math.max(.001,tk.t-pt),0,1);return[a[0]+(g[0]-a[0])*u,a[1]+(g[1]+2-a[1])*u]}
+if(df){const u=clamp((tm-pt)/Math.max(.001,df.e.f-pt),0,1);return[a[0]+(df.tx-8-a[0])*u,a[1]+(df.ty-a[1])*u]}return a}
+function outcome(){if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.pass?"You came up and made the tackle after the catch. ":gainY()<0?"You read it before the snap and blew it up for a loss. ":gainY()<=2?"You read it fast and stuffed it at the line. ":"You read it, but late. They got "+gainY()+" yards. ";if(!df)return"You read pass, but the receiver was out of reach. ";return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
 function draw(){
 ctx.setTransform(2,0,0,2,0,0);
 for(let y=0;y<480;y+=40){ctx.fillStyle=(y/40)%2?"#2b7a3b":"#2f8341";ctx.fillRect(0,y,360,40)}
@@ -657,7 +680,7 @@ editorRoutes=snap.routes;editorActions=snap.actions;editorPositions=snap.positio
 document.getElementById("route-status").textContent="Welcome back. Adjust the play, try it again, or save it.";syncRouteControls();
 }
 function startCustomPlay(play){
-playSet=[play];order=[0];idx=0;score=0;document.getElementById("sc").textContent="Score 0";
+playSet=[play];order=[0];selectionDetails=[];idx=0;score=0;document.getElementById("sc").textContent="Score 0";
 document.body.classList.remove("menu","creator","editing-play");loadPlay();
 }
 const key=()=>cur.ans==="P"?"P":cur.ans+":"+(({qb:"Q",rb:"B"})[cur.ball[cur.ball.length-1].w]||"W");
@@ -665,7 +688,7 @@ const lab=k=>k==="P"?"Pass":"Run "+({L:"left",R:"right",M:"up the middle"})[k[0]
 function opts4(){const k=key(),t0=k==="P"?"":k[0],c0=k==="P"?"":k[2];const ks=["L","M","R"].map(d=>d+":"+(d===t0?c0:d==="M"?"B":(Math.random()<.5?"Q":"B")));ks.push("P");opts.forEach((o,i)=>{o.dataset.a=ks[i];o.querySelector(".pk").textContent=lab(ks[i])})}
 function yds(){const w=cur.ball[cur.ball.length-1].w;if(tk)return Math.round((pos(tk.id,tk.t)[1]-262)/7);if(df)return 0;return Math.round((pos(w,END)[1]-262)/7)}
 function sit(){const m=/(\d)\w+ & (\d+)/.exec(cur.dd||"");if(!m)return"";const dn=+m[1],need=+m[2],g=yds();if(g>=need)return" First down.";if(dn===3)return cur.yd==null?" Short of the sticks. 4th down.":cur.yd>50?" Short of the sticks. 4th down, they punt.":" Short of the sticks. 4th down, they go for it.";if(dn===4)return" Stopped on 4th down. Turnover on downs.";return" Short of the sticks."}
-function playSituation(play){const match=/(\d)\w+\s*&\s*(\d+)/i.exec(play.dd||"");return{down:match?Number(match[1]):1,distance:match?Number(match[2]):10,yd:Number.isFinite(Number(play.yd))?Number(play.yd):50}}
+function playSituation(play){const match=/(\d)\w+\s*&\s*(\d+)/i.exec(play.dd||"");return{down:match?Number(match[1]):1,distance:match?Number(match[2]):10,yd:play.yd!=null&&Number.isFinite(Number(play.yd))?Number(play.yd):50}}
 function distanceBand(distance){return distance<=3?"short":distance<=7?"medium":"long"}
 function fieldBand(yd){return yd<=5?"goal":yd<=20?"red":"field"}
 function priorRunRate(situation){
@@ -674,22 +697,29 @@ if(situation.distance<=2)rate+=.22;else if(situation.distance<=4)rate+=.12;else 
 if(situation.yd<=5)rate+=.15;else if(situation.yd<=20)rate+=.07;else if(situation.yd>=80)rate-=.03;
 return clamp(rate,.08,.92);
 }
-function runTendency(play,plays){
+function tendencySample(play,plays){
 const situation=playSituation(play),matches=plays.map(candidate=>({play:candidate,situation:playSituation(candidate)}));
-let sample=matches.filter(item=>item.situation.down===situation.down&&distanceBand(item.situation.distance)===distanceBand(situation.distance)&&fieldBand(item.situation.yd)===fieldBand(situation.yd));
-if(sample.length<3)sample=matches.filter(item=>item.situation.down===situation.down&&distanceBand(item.situation.distance)===distanceBand(situation.distance));
-if(sample.length<3)sample=matches.filter(item=>item.situation.down===situation.down);
-if(sample.length<3)sample=matches;
+let level="down and distance and field-position bands",sample=matches.filter(item=>item.situation.down===situation.down&&distanceBand(item.situation.distance)===distanceBand(situation.distance)&&fieldBand(item.situation.yd)===fieldBand(situation.yd));
+if(sample.length<3){level="down and distance band";sample=matches.filter(item=>item.situation.down===situation.down&&distanceBand(item.situation.distance)===distanceBand(situation.distance))}
+if(sample.length<3){level="down";sample=matches.filter(item=>item.situation.down===situation.down)}
+if(sample.length<3){level="all available plays";sample=matches}
+return{sample,level};
+}
+function runTendency(play,plays){
+const situation=playSituation(play),{sample}=tendencySample(play,plays);
 const runs=sample.filter(item=>item.play.ans!=="P").length,prior=priorRunRate(situation);
 return(runs+prior*4)/(sample.length+4);
 }
 function tendencyText(play,plays){
-const situation=playSituation(play),run=Math.round(runTendency(play,plays)*100),custom=plays.filter(candidate=>candidate.custom).length;
-return` Tendency for ${situation.down}${situation.down===1?"st":situation.down===2?"nd":situation.down===3?"rd":"th"} & ${situation.distance}, ${situation.yd} to goal: ${run}% run / ${100-run}% pass. Includes ${custom} custom ${custom===1?"play":"plays"}.`;
+const {sample,level}=tendencySample(play,plays),run=Math.round(runTendency(play,plays)*100),runs=sample.filter(item=>item.play.ans!=="P"),keepers=runs.filter(item=>item.play.ball[item.play.ball.length-1].w==="qb").length,detail=selectionDetails[idx];
+if(!detail)return" This play was selected directly for testing, not by the tendency algorithm.";
+const assumptions=(!play.dd||play.yd==null||sample.some(item=>!item.play.dd||item.play.yd==null))?" Missing situations are estimated as 1st & 10 and/or midfield.":"";
+const sampleDescription=level==="all available plays"?`all ${sample.length} available plays`:`${sample.length} ${sample.length===1?"play":"plays"} matching ${level}`;
+return` Selection tendency: estimated ${run}% run / ${100-run}% pass, based on ${sampleDescription} plus a situation-based prior.${assumptions} ${keepers} of ${runs.length} sampled runs ${runs.length===1?"was":"were"} QB keepers; the algorithm weights run versus pass, not specific run types. This play's selection chance was ${(detail.chance*100).toFixed(1)}% among the plays available at that draw.`;
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
-function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const title=cur.name||((cur.n?"Film play "+cur.n:"Play "+(idx+1)+" of "+order.length));document.getElementById("pn").textContent=[title,cur.dd,cur.yd!=null?cur.yd+" to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent=(cur.custom?cur.note+" ":"You have 3 seconds. Read the motion, then react to the backfield after the snap.")+(cur.custom?"":" "+hint())+tendencyText(cur,playSet)}
+function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);document.getElementById("pn").textContent="Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
 function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are. React within about 0.6 seconds of the snap for your best result; the farther your timing is from the snap, the more yards you give up and the harder it is to break up or intercept a pass.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
 function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
 function menu1(){
@@ -714,16 +744,24 @@ document.getElementById("how-back").onclick=menu1;
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
 function unpublishedSavedPlays(){const publishedIds=new Set(PUBLISHED_PLAYS.map(play=>play.id));return savedPlays.filter(play=>!publishedIds.has(play.id))}
 function menu3(){show("","Who are you facing?","Pick the offense. The game selects 15 plays using run/pass tendencies for each situation.",[["Breck vs Concordia",menu4,1]])}
-function shuf(){const all=playSet.map((_,i)=>i),remaining=all.slice(),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));if(!all.length)throw new Error("Cannot start a game without plays.");while(order.length<GAME_LENGTH){if(!remaining.length)remaining.push(...all);const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];order.push(remaining.splice(index,1)[0])}return order}
+function shuf(){const all=playSet.map((_,i)=>i),remaining=all.slice(),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));selectionDetails=[];if(!all.length)throw new Error("Cannot start a game without plays.");while(order.length<GAME_LENGTH){if(!remaining.length)remaining.push(...all);const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];selectionDetails.push({chance:weights[index]/total});order.push(remaining.splice(index,1)[0])}return order}
 function newGame(){playSet=PL.concat(unpublishedSavedPlays());order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
 function quitGame(){choice=null;phase="ready";if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
+function reachablePassTackle(id,catchTime,start,origin){
+for(let time=Math.max(catchTime,start);time<=END+.001;time=Math.min(END,time+.02)){
+const target=pos(id,time);
+if(Math.hypot(target[0]-origin[0],target[1]-origin[1])<=TACKLE_REACH+DEFENDER_SPEED*(time-start))return time;
+if(time===END)break;
+}
+return null;
+}
 function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
-if(a==="P"){const q=pos(id,e.f),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,e.f-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else tk={id,t:Math.min(Math.max(e.f+.4,pt+dd/90),5.2),pass:1}}
-else{const maxYards=[2,5,9][dif],thr=244+(1-quality)*(18+7*maxYards);let tt=4.6,f=0;for(let x=pt+.2;x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(.55+.65*quality)*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
+if(a==="P"){const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else{const time=reachablePassTackle(id,catchTime,pt,a0);if(time!==null)tk={id,t:time,pass:1}}}
+else{const maxYards=[2,5,9][dif],thr=244+(1-quality)*(18+7*maxYards),possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t);let tt=Math.max(4.6,pt+.02,possession),f=0;for(let x=Math.max(pt+.2,possession);x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(.55+.65*quality)*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===order.length-1;
-show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
+show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+(cur.note||"")+sit()+tendencyText(cur,playSet),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{idx++;loadPlay()}},1]])}
 function end(){const v=score>=order.length*.8?"You’re reading this offense like a veteran.":score>=order.length*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;const testPlay=order.length===1&&playSet[order[0]].custom;show("","Final: "+score+" of "+order.length,v,[["Main menu",menu1],[testPlay?"Test again":"Play again",()=>{if(testPlay)startCustomPlay(playSet[order[0]]);else newGame()},1]])}
 function drawMenuBackground(dt){
 if(reduceMotion.matches&&menuFrameRendered)return;
