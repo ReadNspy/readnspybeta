@@ -92,6 +92,50 @@ body:not(.menu) main>#res{margin-top:8px}
 @media(max-width:480px){.creator-form{grid-template-columns:1fr}.creator-form .full{grid-column:auto}}
 @media (min-width:820px){main{display:grid;grid-template-columns:minmax(300px,58vh) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"h h" "s s" "b b" "r r" "c c" "m m" "o o";gap:6px 20px;max-width:1280px;align-items:start;align-content:stretch}
 main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;max-height:none;margin:0}.bar{grid-area:b}#msg{grid-area:m;margin:0}.timer{grid-area:t}#btns{grid-area:o}#res{grid-area:r;margin-top:0}.menu main{max-width:600px}}
+.menu.creator.editing-play main{box-sizing:border-box;max-width:none;height:100vh;height:100dvh;min-height:0;padding:8px;display:flex;align-items:stretch}
+.editing-play main>h1,.editing-play main>.sub{display:none}
+.menu.editing-play #res{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;margin:0;padding:10px;text-align:left}
+.creator-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.menu .creator-header h2{font-size:1.25rem!important;margin:0 auto 0 0!important}
+.creator-header button{font-size:.85rem;padding:6px 10px}
+.creator-workspace{display:grid;grid-template-columns:minmax(210px,300px) minmax(0,1fr);gap:10px;flex:1;min-height:0;text-align:left}
+.creator-settings{overflow:auto;align-content:start;padding-right:4px;gap:6px}
+.creator-settings label{gap:2px;font-size:.8rem}
+.creator-settings input,.creator-settings select,.creator-settings textarea{padding:5px;font-size:.9rem}
+.creator-settings textarea{min-height:44px}
+.creator-workspace .route-editor{grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,260px);gap:8px;min-height:0;border:0;padding:0}
+.creator-field{display:flex;align-items:flex-start;justify-content:center;min-height:0}
+.creator-workspace #route-canvas{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:2/3}
+.creator-tools{overflow:auto;min-height:0}
+.creator-tools h3{margin:0 0 4px;font-size:1rem}
+.creator-tools .player-pick-grid{margin:0 0 6px;gap:4px}
+.creator-tools button{min-width:0;min-height:0;padding:7px 4px;font-size:.8rem}
+.creator-tools .route-action-bar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 6px;padding:0;background:none}
+.creator-tools .creator-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.creator-tools .creator-actions button{font-size:.8rem;padding:7px 4px}
+.creator-tools #route-status{min-height:0;margin:6px 0!important;font-size:.8rem!important}
+.creator-help{font-size:.8rem;margin:4px 0}
+.creator-footer{font-size:.85rem;max-height:25%;overflow:auto}
+.creator-footer summary,.creator-help summary{cursor:pointer;font-weight:700}
+.creator-footer #creator-status:empty{display:none}
+@media(max-width:700px){
+.creator-workspace{grid-template-columns:minmax(0,43%) minmax(0,1fr);gap:6px}
+.creator-settings{grid-template-columns:1fr;gap:3px}
+.creator-settings .full{grid-column:1}
+.creator-settings label{font-size:.72rem;gap:1px}
+.creator-settings input,.creator-settings select,.creator-settings textarea{font-size:.8rem;padding:4px}
+.creator-settings textarea{min-height:32px}
+.creator-settings .creator-actions{gap:4px}
+.creator-settings .creator-actions button{min-width:0;font-size:.72rem;padding:5px 3px}
+.creator-workspace .route-editor{display:flex;flex-direction:column;gap:4px}
+.creator-field{flex:none}
+.creator-workspace #route-canvas{max-height:30dvh}
+.creator-tools{flex:1}
+.creator-tools .player-pick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.creator-tools button,.creator-tools .creator-actions button{font-size:.72rem;line-height:1.15;padding:5px 3px}
+.creator-header{gap:4px;margin-bottom:4px}
+.creator-header button{font-size:.72rem;padding:5px}
+}
 </style>
 </head>
 <body>
@@ -283,18 +327,17 @@ function show(cls,h,p,bs){res.hidden=false;res.className=cls;res.innerHTML="<h2>
 function setBtns(on){opts.forEach(o=>{o.querySelector(".pk").disabled=!on||phase!=="anim"})}
 function persistSavedPlays(next){try{localStorage.setItem(CUSTOM_PLAYS_KEY,JSON.stringify(next))}catch(error){console.error("Could not save Snapsight plays.",error);return false}savedPlays=next;savedPlayLoadError="";return true}
 function renderPasswordGate(error=""){
-phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.remove("editing-play");document.body.classList.add("menu","creator");res.hidden=false;res.className="";
 res.innerHTML="<h2>Dev play creator</h2><p>Enter the developer password to create and manage custom plays.</p><form id=\"dev-gate\"><label class=\"creator-form full\">Password<input id=\"dev-password\" type=\"password\" autocomplete=\"off\" required></label><p id=\"gate-error\" class=\"creator-error\"></p><div class=\"creator-actions\"><button class=\"pri\" type=\"submit\">Unlock creator</button><button id=\"gate-back\" type=\"button\">Back</button></div></form><p class=\"creator-notice\">This is a convenience lock only; the password is included in the public game code.</p>";
 document.getElementById("dev-gate").addEventListener("submit",event=>{event.preventDefault();if(document.getElementById("dev-password").value==="Ben")renderCreator();else document.getElementById("gate-error").textContent="That password did not match."});
 document.getElementById("gate-back").onclick=menu1;
 }
 function renderCreator(status="",isError=false){
-phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator","editing-play");res.hidden=false;res.className="";
 const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
-res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in Snapsight.</p>
-<div class="creator-actions"><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
-<p class="creator-notice">Custom plays save in this browser, not in the repository. Download a JSON backup to move them or add them to the game files. The password is a convenience lock, not secure authentication.</p>
-<form id="play-form" class="creator-form">
+res.innerHTML=`<div class="creator-header"><h2>Play creator</h2><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
+<form id="play-form" class="creator-workspace">
+<div class="creator-form creator-settings">
 <label class="full">Play name<input name="name" maxlength="60" required placeholder="e.g. Shotgun sweep right"></label>
 <label>Formation<select name="formation">${formationOptions}</select></label>
 <label>Play type<select id="play-type" name="playType"><option value="run">Run</option><option value="pass">Pass</option></select></label>
@@ -306,20 +349,22 @@ res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in
 <label>Designed gain (yards)<input name="gain" type="number" min="-10" max="80" value="5" required></label>
 <label>Weather<select name="weather"><option>Clear</option><option>Rain</option><option>Snow</option><option>Windy</option></select></label>
 <label class="full">Coach's notes<textarea name="notes" maxlength="240" placeholder="Optional details or coaching notes"></textarea></label>
-<div class="route-editor">
-<h3>Set player routes and actions</h3><p>Press Move players, then drag any offensive player to build a formation (Save formation keeps it for later). Otherwise tap a player button, choose Draw route, then click the field once for each route turn. Finish the route before choosing another player.</p>
-<div class="creator-form">
-<div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
+<div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
 </div>
-<canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas>
+<div class="route-editor">
+<div class="creator-field"><canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas></div>
+<div class="creator-tools">
+<h3>Players and routes</h3>
+<details class="creator-help"><summary>How to use</summary>Press Move players to drag players. To draw a route, select a player, press Draw route, tap each turn on the field, then press Finish route.</details>
+<div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
 <div class="route-action-bar"><button id="move-players" type="button">Move players</button><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
 <div class="creator-actions"><button id="try-play" class="pri" type="button">Try play (1st person)</button><button id="reset-positions" type="button">Reset positions</button><button id="save-formation" type="button">Save formation</button><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
 <p id="route-status" aria-live="polite">Choose a player, press Draw route, then click the field for each turn in the route.</p>
 </div>
-<div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
+</div>
 </form>
-<p id="creator-status" class="${isError?"creator-error":""}" aria-live="polite">${status}</p>
-<h3>Saved plays (${savedPlays.length})</h3><div id="saved-play-list" class="saved-play-list"></div>`;
+<div class="creator-footer"><p id="creator-status" class="${isError?"creator-error":""}" aria-live="polite">${status}</p>
+<details><summary>Saved plays (${savedPlays.length})</summary><p class="creator-notice">Custom plays save in this browser, not in the repository. Download a JSON backup to move them. The password is a convenience lock, not secure authentication.</p><div id="saved-play-list" class="saved-play-list"></div></details></div>`;
 document.getElementById("creator-back").onclick=menu1;
 document.getElementById("play-type").onchange=()=>{
 const isPass=document.getElementById("play-type").value==="pass";
@@ -369,7 +414,7 @@ event.preventDefault();
 const data=Object.fromEntries(new FormData(form).entries()),play=buildCustomPlay(data,editorRoutes,editorActions),next=[...savedPlays,play],testAfterSave=event.submitter?.id==="save-test-play";
 if(!persistSavedPlays(next)){renderCreator("Could not save in this browser. Check storage permissions or available space.",true);return}
 if(testAfterSave){startCustomPlay(play);return}
-renderCreator("Play saved in this browser. Use Test play below to try it.");
+renderCreator("Play saved in this browser. Open Saved plays to test it.");
 });
 document.getElementById("export-plays").onclick=()=>{
 const blob=new Blob([JSON.stringify(savedPlays,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -542,7 +587,7 @@ document.getElementById("route-status").textContent="Welcome back. Adjust the pl
 }
 function startCustomPlay(play){
 playSet=[play];order=[0];idx=0;score=0;document.getElementById("sc").textContent="Score 0";
-document.body.classList.remove("menu","creator");loadPlay();
+document.body.classList.remove("menu","creator","editing-play");loadPlay();
 }
 const key=()=>cur.ans==="P"?"P":cur.ans+":"+(({qb:"Q",rb:"B"})[cur.ball[cur.ball.length-1].w]||"W");
 const lab=k=>k==="P"?"Pass":"Run "+({L:"left",R:"right",M:"up the middle"})[k[0]]+" ("+(cur.custom?cur.carrierName:({Q:"QB",B:"RB",W:"Wing"})[k[2]])+")";
@@ -576,7 +621,7 @@ function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="L
 function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const title=cur.name||((cur.n?"Film play "+cur.n:"Play "+(idx+1)+" of "+playSet.length));document.getElementById("pn").textContent=[title,cur.dd,cur.yd!=null?cur.yd+" to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent=(cur.custom?cur.note+" ":"You have 3 seconds. Read the motion, then react to the backfield after the snap.")+(cur.custom?"":" "+hint())+tendencyText(cur,playSet)}
 function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are. React within about 0.6 seconds of the snap for your best result; the farther your timing is from the snap, the more yards you give up and the harder it is to break up or intercept a pass.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
 function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
-function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Dev play creator",renderPasswordGate]])}
+function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator","editing-play");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Dev play creator",renderPasswordGate]])}
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
 function menu3(){show("","Who are you facing?",`Pick the offense. Calls are weighted by down, distance, and yards to goal. Your ${savedPlays.length} saved custom ${savedPlays.length===1?"play is":"plays are"} included in its run/pass tendencies.`,[[`Breck vs Concordia (${PL.length} film + ${savedPlays.length} custom)`,menu4,1]])}
 function shuf(){const remaining=playSet.map((_,i)=>i),order=[],tendencies=playSet.map(play=>runTendency(play,playSet));while(remaining.length){const weights=remaining.map(index=>Math.max(.04,playSet[index].ans==="P"?1-tendencies[index]:tendencies[index])),total=weights.reduce((sum,weight)=>sum+weight,0);let pick=Math.random()*total,index=0;for(;index<weights.length-1&&pick>=weights[index];index++)pick-=weights[index];order.push(remaining.splice(index,1)[0])}return order}

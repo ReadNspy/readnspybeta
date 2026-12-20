@@ -5,7 +5,7 @@ Football IQ game using real plays from real games
 
 Use **Move players** to drag offensive players and **Save formation** to keep custom formations (stored in the browser).
 
-Choose **Dev play creator** from the main menu and enter `Ben`. Set the formation and play details, then use the large skill-player buttons to select a player. Press **Draw route** and click the field once for each route turn; press **Finish route** when done. Players can also be set to block or stay; blockers automatically target the nearest defender. Preview the play, then use **Save & test play** to play it in the game. Saved plays can be tested again from the creator.
+Choose **Dev play creator** from the main menu and enter `Ben`. The play settings sit beside the field; on smaller screens, scroll within the settings or player controls if needed. Set the formation and play details, then use the skill-player buttons to select a player. Press **Draw route** and click the field once for each route turn; press **Finish route** when done. Players can also be set to block or stay; blockers automatically target the nearest defender. Preview the play, then use **Save & test play** to play it in the game. Open **Saved plays** to test them again from the creator.
 
 Custom plays are stored in the browser's local storage, not committed to the repository. Use **Download saved plays** to export a JSON backup. The password is included in the public game code, so it is only a convenience lock, not secure authentication.
 
