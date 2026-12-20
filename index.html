@@ -73,7 +73,15 @@ body:not(.menu) main>#res{margin-top:8px}
 .route-editor{grid-column:1/-1;text-align:left;border-top:1px solid var(--line);padding-top:8px}
 .route-editor h3{margin:0 0 4px;font-size:1rem}
 .route-editor p{font-size:.88rem!important;margin:0 0 8px!important}
-#route-canvas{display:block;width:100%;max-width:360px;height:auto;max-height:none;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#route-canvas{display:block;width:100%;max-width:540px;height:auto;max-height:none;border:1px solid var(--line);touch-action:manipulation;cursor:crosshair}
+.player-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.player-pick{min-height:54px;padding:8px;font-size:.95rem}
+.player-pick[aria-pressed="true"]{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
+.route-action-bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.route-action-bar button{flex:1;min-width:120px}
+.route-action-bar button.active{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
+.route-action-bar button:disabled{opacity:.5}
+#block-target-wrap[hidden]{display:none!important}
 .creator-notice{font-size:.84rem!important;opacity:.8}
 .creator-error{color:var(--bad);font-weight:700}
 .saved-play-list{display:grid;gap:8px;text-align:left}
@@ -143,7 +151,7 @@ const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
 function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
 const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=2.7;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb";
+let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},editorBlockTargets={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
 try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved Snapsight plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
@@ -219,7 +227,8 @@ if(choice!==null&&choice!=="X"){c.fillStyle="#facc15";c.beginPath();c.moveTo(mx,
 if(choice!==null&&(tk?t>tk.t+.2:df?t>df.e.f+.2:t>=END-.3)){const g=yds(),r=choice==="X"?"NO READ":rs<1.5?(1.5-rs).toFixed(1)+"s BEFORE SNAP":(rs-1.5).toFixed(1)+"s AFTER SNAP",s1="REACTION "+r+"  |  "+(g>=0?"+":"")+g+" YDS";c.save();c.textAlign="center";c.font="bold 14px sans-serif";c.lineWidth=4;c.strokeStyle="#000";c.fillStyle="#fff";c.strokeText(s1,W/2,195);c.fillText(s1,W/2,195);c.restore()}}
 if(tk&&t>tk.t)fx(tk.pass?"TACKLE!":gainY()<0?"TFL! "+gainY()+" YDS":gainY()<=2?"STUFFED!":"TACKLE! +"+gainY()+" YDS",[0,0]);if(df&&df.near&&t>df.e.f)fx(df.pick?"INTERCEPTION!":"PBU!",[0,0]);if(!tk&&!df&&t>=END-.3)fx(cur.ans==="P"?"COMPLETE!":"+"+Math.round((pos(cur.ball[cur.ball.length-1].w,END)[1]-262)/7)+" YDS",[0,0]);
 }
-function speedTxt(){return choice==="X"?"":rs<1.5?"Read "+(1.5-rs).toFixed(1)+"s before the snap. ":"Read "+(rs-1.5).toFixed(1)+"s after the snap. "}
+function snapTimingQuality(reaction){return clamp(1-Math.max(0,Math.abs(reaction-1.5)-.6)/1.8,0,1)}
+function speedTxt(){if(choice==="X")return"";const difference=Math.abs(rs-1.5);return difference<=.6?"Great timing — within 0.6s of the snap. ":`Read ${difference.toFixed(1)}s from the snap. `}
 function gainY(){return Math.round((pos(tk.id,tk.t)[1]-262)/7)}
 function fx(s,p){ctx.save();ctx.font="900 30px sans-serif";ctx.textAlign="center";ctx.lineWidth=6;ctx.lineJoin="round";ctx.strokeStyle="#000";ctx.fillStyle="#facc15";ctx.strokeText(s,540,150);ctx.fillText(s,540,150);ctx.restore()}
 function mDef(tm){const kk=tm>2?Math.min(1,(tm-2)/.5):0,bb=ballPos(tm);return[165+(bb[0]-165)*.18*kk,286+((cur.ans==="P"&&!cur.pa)?5:-6)*kk]}
@@ -277,7 +286,7 @@ document.getElementById("dev-gate").addEventListener("submit",event=>{event.prev
 document.getElementById("gate-back").onclick=menu1;
 }
 function renderCreator(status="",isError=false){
-phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorBlockTargets={};selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";document.body.classList.add("menu","creator");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorBlockTargets={};selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.add("menu","creator");res.hidden=false;res.className="";
 const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
 res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in Snapsight.</p>
 <div class="creator-actions"><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
@@ -295,15 +304,15 @@ res.innerHTML=`<h2>Play creator</h2><p>Create a play using formations already in
 <label>Weather<select name="weather"><option>Clear</option><option>Rain</option><option>Snow</option><option>Windy</option></select></label>
 <label class="full">Coach's notes<textarea name="notes" maxlength="240" placeholder="Optional details or coaching notes"></textarea></label>
 <div class="route-editor">
-<h3>Set player routes and actions</h3><p>Choose any skill player, then drag on the field to draw their route. Other routes, blocks, and the selected ball carrier/receiver are shown together.</p>
+<h3>Set player routes and actions</h3><p>Tap a player button, choose Draw route, then click the field once for each route turn. Finish the route before choosing another player.</p>
 <div class="creator-form">
-<label>Skill player<select id="route-player"><option value="qb">Quarterback</option><option value="rb">Running back</option><option value="wb">Wingback</option><option value="rw">Right wing</option><option value="wr">Wide receiver</option><option value="te">Tight end</option></select></label>
-<label>What they do<select id="player-action"><option value="route">Run a route</option><option value="block">Block</option><option value="stay">Stay in place</option></select></label>
-<label id="block-target-wrap" class="full">Block assignment<select id="block-target"><option value="d1">Defensive end left</option><option value="d2">Defensive tackle left</option><option value="d3">Defensive tackle right</option><option value="d4">Defensive end right</option><option value="l1">Linebacker left</option><option value="l2">Linebacker right</option><option value="l3">Linebacker middle</option><option value="c1">Cornerback left</option><option value="s1">Safety</option><option value="c2">Cornerback right</option></select></label>
+<div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
+<label id="block-target-wrap" class="full" hidden>Block assignment<select id="block-target"><option value="d1">Defensive end left</option><option value="d2">Defensive tackle left</option><option value="d3">Defensive tackle right</option><option value="d4">Defensive end right</option><option value="l1">Linebacker left</option><option value="l2">Linebacker right</option><option value="l3">Linebacker middle</option><option value="c1">Cornerback left</option><option value="s1">Safety</option><option value="c2">Cornerback right</option></select></label>
 </div>
-<canvas id="route-canvas" width="360" height="540" aria-label="Top-down football field route editor"></canvas>
+<canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas>
+<div class="route-action-bar"><button id="draw-route" type="button">Draw route</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
 <div class="creator-actions"><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
-<p id="route-status" aria-live="polite">Draw or adjust the selected player's route.</p>
+<p id="route-status" aria-live="polite">Choose a player, press Draw route, then click the field for each turn in the route.</p>
 </div>
 <div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
 </form>
@@ -316,20 +325,27 @@ document.getElementById("direction-label").textContent=isPass?"Pass direction":"
 const carrier=document.getElementById("carrier");
 carrier.querySelector('[value="qb"]').disabled=isPass;
 if(isPass&&carrier.value==="qb")carrier.value="wr";
-document.getElementById("route-player").value=carrier.value;selectedRoutePlayer=carrier.value;syncRouteControls();
+selectedRoutePlayer=carrier.value;syncRouteControls();
 };
 const form=document.getElementById("play-form");
 form.querySelectorAll("select[name],input[name]").forEach(control=>control.addEventListener("change",()=>{
-if(control.name==="carrier"){selectedRoutePlayer=control.value;document.getElementById("route-player").value=control.value}
+if(control.name==="carrier")selectedRoutePlayer=control.value;
 if(control.name==="formation")editorRoutes={};
 syncRouteControls();
 }));
-document.getElementById("route-player").onchange=event=>{selectedRoutePlayer=event.target.value;syncRouteControls()};
-document.getElementById("player-action").onchange=event=>{editorActions[selectedRoutePlayer]=event.target.value;syncRouteControls()};
+ROUTE_PLAYERS.forEach(([player,label])=>{const button=document.createElement("button");button.type="button";button.className="player-pick";button.dataset.player=player;button.textContent=label;button.setAttribute("aria-pressed",player===selectedRoutePlayer?"true":"false");button.onclick=()=>{finishRouteDrawing();selectedRoutePlayer=player;syncRouteControls()};document.getElementById("route-player-buttons").appendChild(button)});
+document.getElementById("draw-route").onclick=()=>{
+const data=editorData();editorActions[selectedRoutePlayer]="route";editorRoutes[selectedRoutePlayer]=[suggestedRouteFor(data,selectedRoutePlayer)[0]];routeDrawingMode=true;editorPreviewStarted=0;
+document.getElementById("route-status").textContent=`Click the field to add points to ${ROUTE_PLAYERS.find(([player])=>player===selectedRoutePlayer)?.[1]}'s route, then choose Finish route.`;
+syncRouteControls();
+};
+document.getElementById("finish-route").onclick=()=>finishRouteDrawing();
+document.getElementById("player-block").onclick=()=>setPlayerAction("block");
+document.getElementById("player-stay").onclick=()=>setPlayerAction("stay");
 document.getElementById("block-target").onchange=event=>{editorBlockTargets[selectedRoutePlayer]=event.target.value;drawRouteEditor()};
-document.getElementById("clear-route").onclick=()=>{delete editorRoutes[selectedRoutePlayer];editorPreviewStarted=0;document.getElementById("route-status").textContent="Suggested route restored.";drawRouteEditor()};
+document.getElementById("clear-route").onclick=()=>{finishRouteDrawing();delete editorRoutes[selectedRoutePlayer];editorPreviewStarted=0;document.getElementById("route-status").textContent="Suggested route restored.";drawRouteEditor()};
 document.getElementById("preview-route").onclick=()=>{editorPreviewPlayer=selectedRoutePlayer;editorPreviewStarted=performance.now();document.getElementById("route-status").textContent="Previewing the selected player's route.";requestAnimationFrame(drawRouteEditor)};
-setupRouteEditor();
+setupRouteEditor();syncRouteControls();
 form.addEventListener("submit",event=>{
 event.preventDefault();
 const data=Object.fromEntries(new FormData(form).entries()),play=buildCustomPlay(data,editorRoutes,editorActions,editorBlockTargets),next=[...savedPlays,play],testAfterSave=event.submitter?.id==="save-test-play";
@@ -419,12 +435,30 @@ return editorRoutes[player]?.length>1?editorRoutes[player]:suggestedRouteFor(dat
 }
 function syncRouteControls(){
 const data=editorData();if(!data)return;
-const playerSelect=document.getElementById("route-player"),actionSelect=document.getElementById("player-action"),blockWrap=document.getElementById("block-target-wrap"),blockSelect=document.getElementById("block-target");
-selectedRoutePlayer=playerSelect.value||data.carrier;
-const isCarrier=selectedRoutePlayer===data.carrier,action=isCarrier?"route":editorActions[selectedRoutePlayer]||defaultPlayerAction(data,selectedRoutePlayer);
-actionSelect.value=action;actionSelect.disabled=isCarrier;blockWrap.hidden=action!=="block";
+const isCarrier=selectedRoutePlayer===data.carrier,action=playerActionFor(data,selectedRoutePlayer),blockWrap=document.getElementById("block-target-wrap"),blockSelect=document.getElementById("block-target");
+document.querySelectorAll(".player-pick").forEach(button=>button.setAttribute("aria-pressed",button.dataset.player===selectedRoutePlayer?"true":"false"));
+blockWrap.hidden=action!=="block";
 blockSelect.value=editorBlockTargets[selectedRoutePlayer]||nearestBlockTarget(data,selectedRoutePlayer);
+const drawButton=document.getElementById("draw-route"),finishButton=document.getElementById("finish-route"),blockButton=document.getElementById("player-block"),stayButton=document.getElementById("player-stay");
+drawButton.classList.toggle("active",routeDrawingMode);finishButton.disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
+document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);
 drawRouteEditor();
+}
+function finishRouteDrawing(){
+if(!routeDrawingMode)return;
+routeDrawingMode=false;
+const route=editorRoutes[selectedRoutePlayer]||[],carrier=document.getElementById("carrier")?.value;
+if(route.length>1&&selectedRoutePlayer===carrier){const dx=route.at(-1)[0]-route[0][0];document.querySelector('#play-form [name="direction"]').value=Math.abs(dx)<20?"M":dx<0?"L":"R"}
+const label=ROUTE_PLAYERS.find(([player])=>player===selectedRoutePlayer)?.[1]||selectedRoutePlayer;
+const status=document.getElementById("route-status");if(status)status.textContent=route.length>1?`${label}'s route has ${route.length-1} points. Preview or select another player.`:`${label}'s route needs at least one field point.`;
+syncRouteControls();
+}
+function setPlayerAction(action){
+const data=editorData();if(!data)return;
+if(selectedRoutePlayer===data.carrier){document.getElementById("route-status").textContent="The ball carrier needs a route; choose another player to block or stay.";return}
+routeDrawingMode=false;editorActions[selectedRoutePlayer]=action;editorPreviewStarted=0;
+document.getElementById("route-status").textContent=action==="block"?"Choose a block assignment, or select another player.":"This player will stay in place.";
+syncRouteControls();
 }
 function editorScreenPoint(point){return[point[0],EDITOR_LINE_Y+(point[1]-262)/EDITOR_Y_SCALE]}
 function editorWorldPoint(event,canvas){
@@ -434,6 +468,7 @@ return[clamp(x,8,352),262+(clamp(y,250,530)-EDITOR_LINE_Y)*EDITOR_Y_SCALE];
 function drawRouteEditor(timestamp=0){
 const canvas=document.getElementById("route-canvas"),data=editorData();if(!canvas||!data)return;
 const c=canvas.getContext("2d");if(!c)return;
+c.setTransform(1.5,0,0,1.5,0,0);
 c.clearRect(0,0,360,540);c.fillStyle="#2f8341";c.fillRect(0,0,360,540);
 for(let y=0;y<540;y+=27){c.fillStyle=y%54===0?"rgba(18,73,35,.18)":"rgba(255,255,255,.06)";c.fillRect(0,y,360,27);c.strokeStyle="rgba(255,255,255,.38)";c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(360,y);c.stroke()}
 c.strokeStyle="rgba(255,255,255,.8)";c.lineWidth=3;c.strokeRect(4,4,352,532);
@@ -447,27 +482,23 @@ c.beginPath();screenPoints.forEach(([x,y],index)=>index?c.lineTo(x,y):c.moveTo(x
 if(screenPoints.length>1){const end=screenPoints[screenPoints.length-1],prev=screenPoints[screenPoints.length-2],angle=Math.atan2(end[1]-prev[1],end[0]-prev[0]);c.beginPath();c.moveTo(end[0],end[1]);c.lineTo(end[0]-10*Math.cos(angle-.45),end[1]-10*Math.sin(angle-.45));c.lineTo(end[0]-10*Math.cos(angle+.45),end[1]-10*Math.sin(angle+.45));c.closePath();c.fillStyle=color;c.fill()}
 c.globalAlpha=1;
 }
-for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?8:6,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 7px sans-serif";c.fillText("YOU",x-8,y+18)}}
-for(const [id,fallback] of Object.entries(S)){const position=st[id]||fallback,[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?9:7,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 7px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
+for(const [id,position] of Object.entries(D)){const [x,y]=editorScreenPoint(position);c.beginPath();c.arc(x,y,id==="m"?11:9,0,Math.PI*2);c.fillStyle=id==="m"?"#facc15":"#1c1e22";c.fill();c.strokeStyle="#e8e8e4";c.lineWidth=1.5;c.stroke();if(id==="m"){c.fillStyle="#111";c.font="bold 9px sans-serif";c.fillText("YOU",x-10,y+23)}}
+for(const [id,fallback] of Object.entries(S)){const position=st[id]||fallback,[x,y]=editorScreenPoint(position),selected=id===selectedRoutePlayer,isCarrier=id===carrier;c.beginPath();c.arc(x,y,selected||isCarrier?14:11,0,Math.PI*2);c.fillStyle=isCarrier?"#f59e0b":"#f4f4ef";c.fill();c.strokeStyle=selected?"#facc15":"#444";c.lineWidth=selected?3:1;c.stroke();c.fillStyle="#172018";c.font="bold 10px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(labels[id]||"",x,y);c.textAlign="start";c.textBaseline="alphabetic"}
 const previewPoints=playerPathFor(data,editorPreviewPlayer);
 if(editorPreviewStarted){const progress=clamp((timestamp-editorPreviewStarted)/2200,0,1),[x,y]=editorScreenPoint(routePointAt(previewPoints,progress));c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fillStyle="#8b4a1b";c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();if(progress<1)requestAnimationFrame(drawRouteEditor);else{editorPreviewStarted=0;const status=document.getElementById("route-status");if(status)status.textContent="Route preview complete."}}
 }
 function setupRouteEditor(){
 const canvas=document.getElementById("route-canvas");if(!canvas)return;
-let drawing=false;
-canvas.addEventListener("pointerdown",event=>{
-event.preventDefault();const data=editorData(),player=selectedRoutePlayer,start=suggestedRouteFor(data,player)[0],point=editorWorldPoint(event,canvas);
-if(player!==data.carrier)editorActions[player]="route";
-editorRoutes[player]=[start];if(Math.hypot(point[0]-start[0],point[1]-start[1])>3)editorRoutes[player].push(point);
-drawing=true;canvas.setPointerCapture(event.pointerId);syncRouteControls();document.getElementById("route-status").textContent=`Drawing ${ROUTE_PLAYERS.find(([id])=>id===player)?.[1]||player}'s route…`;drawRouteEditor();
-});
-canvas.addEventListener("pointermove",event=>{
-if(!drawing)return;const point=editorWorldPoint(event,canvas),last=editorRoutes[selectedRoutePlayer].at(-1);
-if(editorRoutes[selectedRoutePlayer].length<240&&Math.hypot(point[0]-last[0],point[1]-last[1])>8)editorRoutes[selectedRoutePlayer].push(point);
+canvas.addEventListener("click",event=>{
+if(!routeDrawingMode)return;
+const route=editorRoutes[selectedRoutePlayer];if(!route||route.length>=240)return;
+const point=editorWorldPoint(event,canvas),last=route.at(-1);
+if(Math.hypot(point[0]-last[0],point[1]-last[1])<2)return;
+route.push(point);
+const label=ROUTE_PLAYERS.find(([player])=>player===selectedRoutePlayer)?.[1]||selectedRoutePlayer;
+document.getElementById("route-status").textContent=`${label}'s route: ${route.length-1} points. Keep clicking to add turns, or Finish route.`;
 drawRouteEditor();
 });
-const finish=()=>{if(!drawing)return;drawing=false;const route=editorRoutes[selectedRoutePlayer]||[],carrier=document.getElementById("carrier").value;if(route.length>1&&selectedRoutePlayer===carrier){const dx=route.at(-1)[0]-route[0][0];document.querySelector('#play-form [name="direction"]').value=Math.abs(dx)<20?"M":dx<0?"L":"R"}document.getElementById("route-status").textContent=route.length>1?`${ROUTE_PLAYERS.find(([id])=>id===selectedRoutePlayer)?.[1]||selectedRoutePlayer}'s route drawn. Preview it or save and test the play.`:"Drag across the field to draw a route.";drawRouteEditor()};
-canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
 document.getElementById("play-form").addEventListener("submit",()=>{editorPreviewStarted=0});
 }
 function startCustomPlay(play){
@@ -504,7 +535,7 @@ return` Tendency for ${situation.down}${situation.down===1?"st":situation.down==
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
 function loadPlay(){document.body.classList.remove("game-over");cur=playSet[order[idx]];choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const title=cur.name||((cur.n?"Film play "+cur.n:"Play "+(idx+1)+" of "+playSet.length));document.getElementById("pn").textContent=[title,cur.dd,cur.yd!=null?cur.yd+" to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent=(cur.custom?cur.note+" ":"You have 3 seconds. Read the motion, then react to the backfield after the snap.")+(cur.custom?"":" "+hint())+tendencyText(cur,playSet)}
-function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are on both runs and passes. On Low, a late read still gets a stop or a PBU. On Hard, it gets punished.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
+function menu4(){show("","Difficulty","Difficulty changes how forgiving late reads are. React within about 0.6 seconds of the snap for your best result; the farther your timing is from the snap, the more yards you give up and the harder it is to break up or intercept a pass.",[["Low",()=>go2(0)],["Medium",()=>go2(1),1],["Hard",()=>go2(2)]])}
 function go2(d){dif=d;document.body.classList.remove("menu","creator");newGame()}
 function menu1(){phase="ready";setBtns(false);quitBtn.hidden=true;document.body.classList.add("menu");document.body.classList.remove("creator");show("","Choose your position","Who do you want to play?",[["Linebacker",menu2,1],["Dev play creator",renderPasswordGate]])}
 function menu2(){show("","Your defense","What defense are you running?",[["Concordia 4-4",menu3,1]])}
@@ -513,9 +544,9 @@ function shuf(){const remaining=playSet.map((_,i)=>i),order=[],tendencies=playSe
 function newGame(){playSet=PL.concat(savedPlays);order=shuf();idx=0;score=0;document.getElementById("sc").textContent="Score 0";loadPlay()}
 function quitGame(){choice=null;phase="ready";menu1()}
 quitBtn.onclick=quitGame;
-function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt);
-if(a==="P"){const q=pos(id,e.f),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]);if(dd<=[95,60,45][dif]*Math.max(0,e.f-pt))df={e,tx:q[0],ty:q[1],near:true,pick:rt<=[2.6,2,1.6][dif]};else tk={id,t:Math.min(Math.max(e.f+.4,pt+dd/90),5.2),pass:1}}
-else{const st=[2.2,1.8,1.3][dif],gb=[2,5,9][dif],thr=rt<=1.5?244:rt<=st?258:262+7*(gb+3*Math.min(1,(rt-st)/1.2));let tt=4.6,f=0;for(let x=pt+.2;x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
+function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
+if(a==="P"){const q=pos(id,e.f),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,e.f-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else tk={id,t:Math.min(Math.max(e.f+.4,pt+dd/90),5.2),pass:1}}
+else{const maxYards=[2,5,9][dif],thr=244+(1-quality)*(18+7*maxYards);let tt=4.6,f=0;for(let x=pt+.2;x<=4.6;x+=.02){const cp=pos(id,x);if(cp[1]>=thr){if(!f)f=x;if(cp[1]>thr+14)break;if(Math.hypot(cp[0]-8-a0[0],cp[1]-a0[1])<=[150,130,100][dif]*(.55+.65*quality)*(x-pt)){tt=x;f=-1;break}}}if(f>0)tt=f;tk={id,t:tt}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const last=idx===playSet.length-1;
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",speedTxt()+outcome()+"It was: "+lab(key())+". "+cur.note+sit(),[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?"See my score":"Next play",()=>{if(last)end();else{idx++;loadPlay()}},1]])}
