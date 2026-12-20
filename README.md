@@ -1,7 +1,7 @@
-# Snapsight
+# ReadNspy
 Football IQ game using real plays from real games
 
-The main menu offers **QB** (coming soon), **Linebacker**, and **Dev play creator**. Game plays animate behind the menus; reduced-motion settings keep the background still.
+The main menu offers **QB** (coming soon), **Linebacker**, and **How it works**, with the **Dev play creator** in the corner. Game plays animate behind the menus; reduced-motion settings keep the background still.
 
 ## Play creator
 
