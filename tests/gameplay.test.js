@@ -10,7 +10,7 @@ function section(start, end) {
   return source.slice(first, last);
 }
 function context(code, globals = {}) {
-  const c = vm.createContext({ ...globals });
+  const c = vm.createContext({ secondaryBackup: null, secondaryDelays: { c1: .4, c2: .4, s1: .4 }, ...globals });
   vm.runInContext(code, c);
   return c;
 }
@@ -498,7 +498,7 @@ test("a correct run read tackles every recorded run that does not score", () => 
     for (const reaction of [0.6, 1.5, 2.4, 2.8]) {
       c.play = play;
       c.reaction = reaction;
-      vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null;rt=reaction;t=reaction<=2?reaction:2+(reaction-2)*.7", c);
+      vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=automaticTackleForPlay();secondaryBackup=automaticTackleForPlay(['c1','c2','s1']);rt=reaction;t=reaction<=2?reaction:2+(reaction-2)*.7", c);
       c.pick(vm.runInContext("key()", c));
       const tackle = vm.runInContext("tk", c);
       assert.ok(tackle || (play.yd != null && c.pos(play.ball.at(-1).w, 5.4)[1] >= 262 + 7 * play.yd),
@@ -519,10 +519,10 @@ test("medium outside runs follow the requested reaction and gain windows", () =>
     { setBtns() {}, msg: {}, document: { getElementById: () => ({}) } }
   );
   const runs = vm.runInContext("PL.filter(play=>play.ans==='L'||play.ans==='R')", c);
-  for (const play of runs) for (const reaction of [0.6, 0.7, 0.71, 0.9, 0.91, 1.2]) {
+  for (const play of runs) for (const reaction of [0.6, 0.7, 0.71, 0.9, 0.91, 1, 1.2]) {
     c.play = { ...play, yd: 75 };
     c.reaction = reaction;
-    vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null;rt=1.5+reaction;t=2+reaction", c);
+    vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=automaticTackleForPlay();secondaryBackup=automaticTackleForPlay(['c1','c2','s1']);rt=1.5+reaction;t=2+reaction", c);
     c.pick(vm.runInContext("key()", c));
     const tackle = vm.runInContext("tk", c);
     assert.ok(tackle, `film ${play.n}, reaction ${reaction}`);
@@ -536,9 +536,8 @@ test("medium outside runs follow the requested reaction and gain windows", () =>
       if (reaction > .9) {
         assert.ok(Math.hypot(x - px, y - py) <= 110 * (time - before) + 1e-8,
           `film ${play.n}, ${reaction}s: late pursuit is too fast`);
-      } else {
-        assert.ok(y <= py + 1e-8, `film ${play.n}, ${reaction}s: linebacker moved backward`);
       }
+      assert.ok(y <= py + 1e-8, `film ${play.n}, ${reaction}s: linebacker moved backward`);
     }
     if (reaction <= .9) {
       const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
@@ -601,6 +600,36 @@ test("a cornerback can only make a secondary tackle when ahead and in the carrie
   assert.equal(c.secondaryDefenderTackle("rb", 2.2, 2.2), null);
 });
 
+test("corner and safety reaction delays produce different real tackle gains", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur,tk=null,df=null;\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function supportDefenderPos", "function pick")
+  );
+  for (const [number, defender] of [[32, "c2"], [4, "s1"]]) {
+    c.number = number;
+    vm.runInContext("cur={...PL.find(play=>play.n===number),yd:75}", c);
+    const gains = [];
+    for (const delay of [.1, .9]) {
+      c.secondaryDelays = { c1: delay, c2: delay, s1: delay };
+      const tackle = c.automaticTackleForPlay([defender]);
+      assert.equal(tackle.defender, defender);
+      const first = tackle.path[0], start = c.supportDefenderPos(defender, first[0]);
+      assert.ok(Math.hypot(first[1] - start[0], first[2] - start[1]) < 1e-8);
+      for (let i = 1; i < tackle.path.length; i++) {
+        const [time, x, y] = tackle.path[i], [before, px, py] = tackle.path[i - 1];
+        assert.ok(Math.hypot(x - px, y - py) <= 160 * (time - before) + 1e-8);
+      }
+      const [x, y] = c.pathPosition(tackle.path, tackle.time);
+      const carrier = c.pos(vm.runInContext("cur.ball.at(-1).w", c), tackle.time);
+      assert.ok(Math.hypot(x - carrier[0], y - carrier[1]) <= 8);
+      gains.push(Math.round((carrier[1] - 262) / 7));
+    }
+    assert.ok(gains[1] > gains[0], `film ${number}: ${gains}`);
+  }
+});
+
 test("a corner closes on a nearby catch and makes contact without teleporting", () => {
   const c = context(
     "const END=5.4,D={c1:[100,320],c2:[400,100]},cur={ans:'P',bk:{}};\n" +
@@ -635,6 +664,7 @@ test("a corner cannot catch a receiver who escapes faster or crosses the goal li
   assert.equal(c.secondaryDefenderTackle("wr", 3, 3), null);
   vm.runInContext("D.c1=[100,310]", c);
   assert.equal(c.secondaryDefenderTackle("wr", 3, 3, 310), null);
+  assert.equal(c.secondaryDefenderTackle("wr", 3, 3, 310, ["c1"], { c1: .9 }), null);
 });
 
 test("a nearby corner tackles the receiver on the real play-action pass", () => {
