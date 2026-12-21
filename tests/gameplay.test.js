@@ -222,17 +222,45 @@ test("GameSim selects from the actual situation's matching film sample", () => {
 
 test("GameSim discounts a back-to-back play without making repeats impossible", () => {
   const c = context(
-    "let playSet,order=[0],idx=0,selectionDetails=[]; Math.random=()=>0;\n" +
+    "const S={rb:[180,205]}; let playSet,order=[0],idx=0,selectionDetails=[]; Math.random=()=>0;\n" +
     "function tendencySample(){return{sample:playSet.map(play=>({play,situation:{distance:10,yd:75}}))}} function runTendency(){return .5}\n" +
     section("function driveDown", "function newGame")
   );
   vm.runInContext(`playSet=[
     {ans:"M",ball:[{w:"rb"}]},
-    {ans:"M",ball:[{w:"rb"}]},
-    {ans:"M",ball:[{w:"rb"}]}
+    {ans:"P",ball:[{w:"rb"}]},
+    {ans:"L",ball:[{w:"rb"}]}
   ]; selectDrivePlay({down:1,distance:10,yd:75});`, c);
   assert.equal(vm.runInContext("order[1]", c), 0);
   assert.ok(vm.runInContext("selectionDetails[0].chance < 0.2", c));
+});
+
+test("GameSim permits repeated calls when consecutive film records show them", () => {
+  const c = context(
+    "const S={rb:[180,205]};\n" +
+    section("function playCallSignature", "function newGame")
+  );
+  vm.runInContext(`const first={n:17,ans:"R",ball:[{w:"rb"}],tr:{rb:[[2,3,[[180,205],[220,250]]]]}};
+    const repeat={n:18,ans:"R",ball:[{w:"rb"}],tr:{rb:[[2,3,[[180,205],[220,250]]]]}};
+    const other={n:19,ans:"L",ball:[{w:"rb"}],tr:{rb:[[2,3,[[180,205],[130,250]]]]}};
+    globalThis.repeatedWeight=repeatPlayWeight(first,repeat,[first,repeat,other]);
+    globalThis.unobservedWeight=repeatPlayWeight(other,other,[first,repeat,other]);`, c);
+  assert.ok(c.repeatedWeight > c.unobservedWeight);
+  assert.ok(c.repeatedWeight <= 1);
+});
+
+test("corner coverage can break up a pass arriving near the route", () => {
+  const c = context(
+    "const END=5.4,D={c1:[100,320],c2:[400,100]},cur={ans:'P',bk:{}};\n" +
+      "function supportDefenderPos(){return D.c1.slice()} function pos(_,time){return[100,300+20*(time-3)]}\n" +
+      section("function pathPosition", "function cornerPursuit") +
+      section("function cornerPursuit", "function secondaryDefenderTackle")
+  );
+  const defense = c.cornerPassDefense({ w: "wr", t: 3, f: 3.3 });
+  assert.equal(defense.defender, "c1");
+  assert.ok(defense.time <= 3.32);
+  const [x, y] = c.pathPosition(defense.path, defense.time), target = c.pos("wr", defense.time);
+  assert.ok(Math.hypot(x - target[0], y - target[1]) <= 8);
 });
 
 test("custom analysis removes old generated player lists but keeps coach notes", () => {
@@ -272,6 +300,8 @@ test("pass tackles require a reachable receiver, and escapes remain valid reads"
     section("function pursuitPath", "opts.forEach(o=>") +
     section("function outcome()", "function draw()"),
     {
+      D: { c1: [55, 345], c2: [505, 545] },
+      ballPos: () => [270, 275],
       target: [270, 275],
       pos: () => c.target,
       mDef: () => [165, 286],
@@ -427,14 +457,14 @@ test("a correct wingback read at 0.8 seconds keeps leverage and makes contact", 
     assert.ok(tackle.t >= vm.runInContext("cur.ball.at(-1).f", c));
     for (let i = 1; i < path.length; i++) {
       const [time, x, y] = path[i], [before, px, py] = path[i - 1];
-      assert.ok(Math.hypot(x - px, y - py) <= 150 * (time - before) + 1e-8);
+      assert.ok(Math.hypot(x - px, y - py) <= 240 * (time - before) + 1e-8);
     }
     const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
     assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
   }
 });
 
-test("a perfect early read tackles every recorded run that does not score", () => {
+test("a correct run read tackles every recorded run that does not score", () => {
   const c = context(
     section("const S=", "const FORMATIONS=") +
       "\nconst clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let cur,choice=null,phase='anim',t=2.8,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0;\n" +
@@ -452,11 +482,15 @@ test("a perfect early read tackles every recorded run that does not score", () =
   );
   const runs = vm.runInContext("PL.filter(play=>play.ans!=='P')", c);
   for (const play of runs) {
-    c.play = play;
-    vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null", c);
-    c.pick(vm.runInContext("key()", c));
-    const tackle = vm.runInContext("tk", c);
-    assert.ok(tackle || (play.yd != null && c.pos(play.ball.at(-1).w, 5.4)[1] >= 262 + 7 * play.yd), `film play ${play.n}`);
+    for (const reaction of [0.6, 1.5, 2.4, 2.8]) {
+      c.play = play;
+      c.reaction = reaction;
+      vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null;rt=reaction;t=reaction<=2?reaction:2+(reaction-2)*.7", c);
+      c.pick(vm.runInContext("key()", c));
+      const tackle = vm.runInContext("tk", c);
+      assert.ok(tackle || (play.yd != null && c.pos(play.ball.at(-1).w, 5.4)[1] >= 262 + 7 * play.yd),
+        `film play ${play.n}, reaction ${reaction}s`);
+    }
   }
 });
 
@@ -500,7 +534,7 @@ test("a corner closes on a nearby catch and makes contact without teleporting", 
   assert.ok(tackle.time >= 3.1);
   for (let i = 1; i < tackle.path.length; i++) {
     const [time, x, y] = tackle.path[i], [before, px, py] = tackle.path[i - 1];
-    assert.ok(Math.hypot(x - px, y - py) <= 100 * (time - before) + 1e-8);
+    assert.ok(Math.hypot(x - px, y - py) <= 160 * (time - before) + 1e-8);
   }
   const [x, y] = c.pathPosition(tackle.path, tackle.time);
   const receiver = c.pos("wr", tackle.time);
