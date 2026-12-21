@@ -261,7 +261,7 @@ try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
 const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl"),quitBtn=document.getElementById("quit-game");
-let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pursuit=null,pt=2,rt=0,dif=1,rs=0;
+let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pursuit=null,autoTackle=null,pt=2,rt=0,dif=1,rs=0;
 let selectionDetails=[];
 let playMode="real",selectedMode="real",drive=null;
 let menuPlayIndex=0,menuTime=0,menuFrameRendered=false;
@@ -270,6 +270,14 @@ const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
 function polyAt(p,f){let L=[],T=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);L.push(d);T+=d}let x=f*T;for(let i=0;i<L.length;i++){if(x<=L[i]||i==L.length-1){const u=L[i]?Math.min(1,x/L[i]):1;return[p[i][0]+(p[i+1][0]-p[i][0])*u,p[i][1]+(p[i+1][1]-p[i][1])*u]}x-=L[i]}return p[p.length-1]}
 function rawPos(id,tm){let c=(cur.st&&cur.st[id])||S[id];for(const g of (cur.tr[id]||[])){if(tm<g[0])return c;if(tm<g[1])return polyAt(g[2],(tm-g[0])/(g[1]-g[0]));c=g[2][g[2].length-1]}return c}
 function fieldYardline(m,yardsToGoal){const toGoal=yardsToGoal-m;return{y:262+7*m,toGoal,number:Math.min(toGoal,100-toGoal)}}
+function carryForward(point,distance,previous=point){
+if(distance<=0)return point;
+const dx=point[0]-previous[0],dy=point[1]-previous[1],length=Math.hypot(dx,dy),forward=length?Math.max(.5,dy/length):1,lateral=length?Math.sign(dx)*Math.sqrt(1-forward*forward):0;
+const x=point[0]+lateral*distance,y=point[1]+forward*distance,goalLine=cur.yd!=null?262+7*cur.yd:null;
+if(goalLine!==null&&point[1]>=goalLine)return point;
+if(goalLine!==null&&point[1]<goalLine&&y>goalLine){const u=(goalLine-point[1])/(y-point[1]);return[point[0]+(x-point[0])*u,goalLine]}
+return[x,goalLine===null?y:Math.min(y,goalLine)];
+}
 function pos(id,tm){
 if(tk&&id===tk.id&&tm>tk.t)tm=tk.t;
 const final=cur.ball[cur.ball.length-1],start=final.w==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(final.f??final.t);
@@ -282,10 +290,11 @@ const lengths=[];let total=0;for(let i=1;i<path.length;i++){const len=Math.hypot
 let cut=Math.max(0,Math.min(1,(start-begin)/(end-begin)))*total;
 for(let i=0;i<lengths.length;i++){if(cut>=lengths[i]){cut-=lengths[i];continue}points.push(path[i+1]);cut=0}
 }
-if(first===null||tm<=first)return points[0];
+if(first===null)return carryForward(points[0],(tm-start)*CARRIER_SPEED);
+if(tm<=first)return points[0];
 let distance=(tm-first)*CARRIER_SPEED;
 for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(distance<=len)return len?[a[0]+(b[0]-a[0])*distance/len,a[1]+(b[1]-a[1])*distance/len]:b;distance-=len}
-return points[points.length-1];
+return carryForward(points[points.length-1],distance,points[points.length-2]||points[points.length-1]);
 }
 function ballPos(tm){let k=0;for(let i=0;i<cur.ball.length;i++)if(cur.ball[i].t<=tm)k=i;const e=cur.ball[k];if(e.f&&tm>=e.f&&df&&df.pick){const q=pos(e.w,e.f);return[q[0]-8,q[1]]}if(e.f&&tm>=e.f&&df&&df.near){const q=pos(e.w,e.f),u=Math.min(1,(tm-e.f)/.4);return[q[0]-22*u,q[1]-20*u]}if(!e.f||tm>=e.f)return pos(e.w,tm);const a=pos(cur.ball[k-1].w,e.t),b=pos(e.w,tm),u=(tm-e.t)/(e.f-e.t);return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]}
 function snapBallVisual(tm){
@@ -401,10 +410,11 @@ function gainY(){return Math.round((pos(tk.id,tk.t)[1]-262)/7)}
 function fx(s,p){ctx.save();ctx.font="900 30px sans-serif";ctx.textAlign="center";ctx.lineWidth=6;ctx.lineJoin="round";ctx.strokeStyle="#000";ctx.fillStyle="#facc15";ctx.strokeText(s,540,150);ctx.fillText(s,540,150);ctx.restore()}
 function mDef(tm){const kk=tm>2?Math.min(1,(tm-2)/.5):0;return[D.m[0],D.m[1]+((cur.ans==="P"&&!cur.pa)?5:-6)*kk]}
 function mPos(tm){if(tm<pt)return mDef(tm);const a=mDef(pt);
-if(pursuit){if(tm<=pursuit[0][0])return a;for(let i=1;i<pursuit.length;i++){const before=pursuit[i-1],after=pursuit[i];if(tm<=after[0]){const u=(tm-before[0])/(after[0]-before[0]);return[before[1]+(after[1]-before[1])*u,before[2]+(after[2]-before[2])*u]}}return pursuit[pursuit.length-1].slice(1)}
+if(pursuit){const chaseTime=tk?.secondaryDefender?Math.min(tm,tk.t):tm;if(chaseTime<=pursuit[0][0])return a;for(let i=1;i<pursuit.length;i++){const before=pursuit[i-1],after=pursuit[i];if(chaseTime<=after[0]){const u=(chaseTime-before[0])/(after[0]-before[0]);return[before[1]+(after[1]-before[1])*u,before[2]+(after[2]-before[2])*u]}}return pursuit[pursuit.length-1].slice(1)}
+if(tk?.secondaryDefender&&!pursuit)return mDef(tm);
 if(tk){const g=pos(tk.id,tk.t),u=tm>=tk.t?1:clamp((tm-pt)/Math.max(.001,tk.t-pt),0,1);return[a[0]+(g[0]-a[0])*u,a[1]+(g[1]+2-a[1])*u]}
 if(df){const u=clamp((tm-pt)/Math.max(.001,df.e.f-pt),0,1);return[a[0]+(df.tx-8-a[0])*u,a[1]+(df.ty-a[1])*u]}return a}
-function outcome(){if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.secondaryDefender?"A cornerback made a secondary tackle after "+gainY()+" yards. ":tk.pass?"You came up and made the tackle after the catch. ":gainY()<0?"You blew it up for a loss. ":gainY()<=2?"You stuffed it at the line. ":"You made the tackle after "+gainY()+" yards. ";if(!df){if(cur.yd!=null&&yds()>=cur.yd)return"The offense reached the end zone. ";return cur.ans==="P"?"You read pass, but the receiver was out of reach. ":"You read the run, but the carrier escaped. "}return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
+function outcome(){if(tk?.secondaryDefender)return(choice==="X"?"Time ran out. ":"")+"A teammate finished the tackle after "+gainY()+" yards. ";if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.pass?"You came up and made the tackle after the catch. ":gainY()<0?"You blew it up for a loss. ":gainY()<=2?"You stuffed it at the line. ":"You made the tackle after "+gainY()+" yards. ";if(!df){if(cur.yd!=null&&yds()>=cur.yd)return"The offense reached the end zone. ";return cur.ans==="P"?"You read pass, but the receiver was out of reach. ":"You read the run, but the carrier escaped. "}return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
 function draw(){
 ctx.setTransform(2,0,0,2,0,0);
 for(let y=0;y<480;y+=40){ctx.fillStyle=(y/40)%2?"#2b7a3b":"#2f8341";ctx.fillRect(0,y,360,40)}
@@ -752,7 +762,7 @@ return[play.formationName?"Formation: "+play.formationName+".":"",note.trim()].f
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
-function loadPlay(){document.body.classList.remove("game-over");const source=playSet[order[idx]];cur=playMode==="sim"?{...source,dd:driveDown(drive),yd:drive.yd}:source;choice=null;tk=null;df=null;pursuit=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const filmNumber=cur.n??PUBLISHED_PLAYS.find(play=>play.id===cur.id)?.n;document.getElementById("pn").textContent=playMode==="sim"?"Drive · Play "+(idx+1):"Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[filmNumber!=null?"Film play #"+filmNumber:"",cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
+function loadPlay(){document.body.classList.remove("game-over");const source=playSet[order[idx]];cur=playMode==="sim"?{...source,dd:driveDown(drive),yd:drive.yd}:source;choice=null;tk=null;df=null;pursuit=null;opts4();t=0;phase="anim";rt=0;autoTackle=typeof automaticTackleForPlay==="function"?automaticTackleForPlay():null;res.hidden=true;quitBtn.hidden=false;setBtns(true);const filmNumber=cur.n??PUBLISHED_PLAYS.find(play=>play.id===cur.id)?.n;document.getElementById("pn").textContent=playMode==="sim"?"Drive · Play "+(idx+1):"Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[filmNumber!=null?"Film play #"+filmNumber:"",cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
 function menu4(){
 document.body.classList.remove("home");
 res.hidden=false;res.className="mode-screen";res.innerHTML=`<h2>Choose your game</h2><div class="mode-choices"><button type="button" data-mode="real"><strong>Realplay</strong><span>Real film plays in their original situations. Each play stands alone.</span></button><button type="button" data-mode="sim"><strong>GameSim</strong><span>Play a drive. Results set the next down and tendency-based call.</span></button></div><h3>Difficulty</h3><p>Choose how forgiving your timing is.</p><div class="row"><button type="button" data-difficulty="0">Low</button><button type="button" data-difficulty="1">Medium</button><button type="button" data-difficulty="2">Hard</button></div>`;
@@ -820,7 +830,7 @@ const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
 while(time<=END){
 const target=pos(id,time),dx=target[0]-x,dy=target[1]+2-y,distance=Math.hypot(dx,dy);
 if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
-if(time>=possession&&time>=start+.12&&distance<=3)return{path,time};
+if(time>=possession&&time>=start+.12&&distance<=8)return{path,time};
 if(time===END)break;
 const next=Math.min(END,time+.02),step=Math.min(distance,DEFENDER_SPEED*(next-time));
 if(distance){x+=dx/distance*step;y+=dy/distance*step}
@@ -828,22 +838,23 @@ time=next;path.push([time,x,y]);
 }
 return{path,time:null};
 }
-function cornerPos(id,tm){
+function supportDefenderPos(id,tm){
 const p=D[id].slice(),b=ballPos(tm),k=tm>2?Math.min(1,(tm-2)/.5):0,pass=cur.ans==="P"&&!cur.pa;
 p[0]+=(b[0]-p[0])*.18*k;
 p[1]+=(pass?-2:7)*k+(pass?7:-13)*k;
 return p;
 }
-function secondaryCornerTackle(id,possession,start,goalLine=null){
+function secondaryDefenderTackle(id,possession,start,goalLine=null){
 let time=Math.max(possession,start);
 while(time<=END){
 const target=pos(id,time);
 if(goalLine!==null&&target[1]>=goalLine)return null;
 const ahead=pos(id,Math.min(END,time+.02)),vx=ahead[0]-target[0],vy=ahead[1]-target[1],motion=Math.hypot(vx,vy);
-if(motion>0)for(const defender of["c1","c2"]){
-if(Object.values(cur.bk||{}).includes(defender))continue;
-const p=cornerPos(defender,time),dx=p[0]-target[0],dy=p[1]-target[1],along=(dx*vx+dy*vy)/motion,across=Math.abs(dx*vy-dy*vx)/motion;
-if(along>0&&along<=10&&across<=6)return{time,defender};
+for(const defender of["l1","l2","l3","c1","c2","s1"]){
+if(!D[defender]||Object.values(cur.bk||{}).includes(defender))continue;
+const p=supportDefenderPos(defender,time),dx=p[0]-target[0],dy=p[1]-target[1],distance=Math.hypot(dx,dy);
+if((defender==="c1"||defender==="c2")&&motion>0){const along=(dx*vx+dy*vy)/motion,across=Math.abs(dx*vy-dy*vx)/motion;if(along>0&&along<=8&&across<=5)return{time,defender}}
+else if(distance<=8)return{time,defender};
 }
 const next=Math.min(END,time+.02);
 if(next===time)break;
@@ -851,10 +862,33 @@ time=next;
 }
 return null;
 }
-function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;pursuit=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
-const pursuitStart=pt+[0,.08,.2][dif]+(1-quality)*[.15,.35,.55][dif];
-if(a==="P"){const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else{const start=Math.max(pursuitStart,e.t),goalLine=cur.yd!=null?262+7*cur.yd:null,chase=pursuitPath(id,catchTime,start,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1};else{const backup=secondaryCornerTackle(id,catchTime,start,goalLine);if(backup)tk={id,t:backup.time,pass:1,secondaryDefender:backup.defender}}}}
-else{const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),goalLine=cur.yd!=null?262+7*cur.yd:null,chase=pursuitPath(id,possession,pursuitStart,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};else{const backup=secondaryCornerTackle(id,possession,pursuitStart,goalLine);if(backup)tk={id,t:backup.time,secondaryDefender:backup.defender}}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
+function automaticTackleForPlay(){
+const e=cur.ball[cur.ball.length-1],id=e.w,possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),goalLine=cur.yd!=null?262+7*cur.yd:null;
+return secondaryDefenderTackle(id,possession,Math.max(2,possession),goalLine);
+}
+function applyAutomaticTackle(time){
+if(!autoTackle||tk||df||time<autoTackle.time)return;
+const e=cur.ball[cur.ball.length-1];
+tk={id:e.w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:autoTackle.defender};
+}
+function pick(a){
+if(choice!==null||phase!=="anim")return;
+const completedTackle=tk?.secondaryDefender&&t>=tk.t?tk:null;
+choice=a;pt=Math.max(t,2);rs=rt;tk=completedTackle;df=null;pursuit=null;
+if(a===key()&&!tk){
+const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt),pursuitStart=pt+[0,.08,.2][dif]+(1-quality)*[.15,.35,.55][dif],goalLine=cur.yd!=null?262+7*cur.yd:null;
+if(a==="P"){
+const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);
+if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};
+else{const start=Math.max(pursuitStart,e.t),chase=pursuitPath(id,catchTime,start,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}
+}else{
+const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),chase=pursuitPath(id,possession,pursuitStart,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
+}
+}
+if(autoTackle&&!df&&(!tk||autoTackle.time<tk.t))tk={id:cur.ball[cur.ball.length-1].w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:autoTackle.defender};
+if(a===key()){score++;document.getElementById("sc").textContent="Score "+score}
+setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"
+}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const next=playMode==="sim"?nextDriveState(drive,yds(),!!df?.pick):null,last=next?!!next.end:idx===order.length-1,summary=[(speedTxt()+outcome()).trim(),["Play: "+lab(key())+".",playMode==="sim"?"":playNote(cur),next?(next.end||`${yds()} yards. Next: ${driveDown(next)}, ${next.yd} yards to goal.`):sit().trim()].filter(Boolean).join(" "),tendencyText(cur,playSet)].filter(Boolean).join("\n\n");
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",summary,[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{if(next){drive=next;selectDrivePlay(drive)}idx++;loadPlay()}},1]])}
@@ -870,7 +904,7 @@ menuFrameRendered=true;
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
 if(document.body.classList.contains("menu")){drawMenuBackground(dt);requestAnimationFrame(loop);return}
 menuFrameRendered=false;
-if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}if(t>=END){t=END;phase="done";finish()}}
+if(phase==="anim"){const sp=t<2?1.334:.7;t+=dt*sp;if(choice===null){rt+=dt*(t<2?1:.7);if(rt>=[3,3,2.7][dif]){choice="X";pt=Math.max(t,2);setBtns(false);msg.textContent="Time’s up."}}applyAutomaticTackle(t);if(t>=END){t=END;phase="done";finish()}}
 const rem=(phase==="ready"||phase==="pre")?3:(choice===null&&phase==="anim"?Math.max(0,[3,3,2.7][dif]-rt):0);tb.style.width=(rem/([3,3,2.7][dif])*100)+"%";tb.style.background=rem<1?"#ef4444":"#1f6b3a";tl.textContent=rem>0?rem.toFixed(1)+"s":"";if(cur)fp();requestAnimationFrame(loop)}
 order=realOrder(PL);idx=0;score=0;cur=PL[order[0]];setBtns(false);
 msg.textContent="You’re the middle linebacker. Read the motion and lock in a call before the clock hits zero.";

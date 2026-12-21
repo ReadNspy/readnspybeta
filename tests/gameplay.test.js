@@ -72,6 +72,25 @@ test("carriers move at a consistent speed after possession without a jump", () =
   }
 });
 
+test("a caught screen keeps moving downfield after its recorded route ends", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur,tk=null;\n" +
+      section("function polyAt", "function ballPos")
+  );
+  const screen = vm.runInContext("PL.find(play=>play.n===30)", c);
+  c.play = screen;
+  vm.runInContext("cur=play", c);
+  const caughtAt = screen.ball.at(-1).f;
+  const catchPoint = c.pos("wb", caughtAt);
+  const routeEnd = c.pos("wb", 4);
+  const later = c.pos("wb", 5.4);
+  assert.ok(routeEnd[1] >= 262);
+  assert.ok(later[1] > routeEnd[1]);
+  assert.ok(later[1] > catchPoint[1]);
+  assert.ok(Math.round((later[1] - 262) / 7) > 0);
+});
+
 test("tendency explanation uses the actual fallback and weighted draw", () => {
   const c = context(
     "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet,playMode='test';\n" +
@@ -164,7 +183,7 @@ test("new custom plays store coach notes without generated player lists", () => 
 
 test("pass tackles require a reachable receiver, and escapes remain valid reads", () => {
   const c = context(
-    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
+    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
     section("function pursuitPath", "opts.forEach(o=>") +
     section("function outcome()", "function draw()"),
     {
@@ -192,7 +211,7 @@ test("pass tackles require a reachable receiver, and escapes remain valid reads"
 
 test("a run cannot be tackled before the handoff is complete", () => {
   const c = context(
-    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=2,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=0,score=0; const cur={ans:'M',ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.7}]};\n" +
+    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=2,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=0,score=0; const cur={ans:'M',ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.7}]};\n" +
     section("function pursuitPath", "opts.forEach(o=>"),
     {
       pos: () => [165, 300],
@@ -223,45 +242,54 @@ test("pursuit follows the current carrier instead of running backward toward a f
   if (chase.time !== null) {
     const [, x, y] = chase.path.at(-1), target = c.pos("rb", chase.time);
     assert.ok(chase.time >= 2.5);
-    assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 3);
+    assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
   }
+});
+
+test("a tackle only registers within a reasonable contact distance", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=0;\n" +
+      section("function pursuitPath", "function pick"),
+    { pos: () => [100, 100] }
+  );
+  assert.ok(Math.abs(c.pursuitPath("rb", 2, 2, [108, 102]).time - 2.12) < 1e-8);
+  assert.equal(c.pursuitPath("rb", 2, 2, [109, 102]).time, null);
 });
 
 test("a cornerback can only make a secondary tackle when ahead and in the carrier's path", () => {
   const c = context(
     "const END=5.4,D={c1:[100,311],c2:[400,100]},cur={ans:'R',bk:{}};\n" +
-      section("function cornerPos", "function pick"),
+      section("function supportDefenderPos", "function pick"),
     {
       ballPos: () => [100, 300],
       pos: (_, time) => [100, 300 + (time - 2) * 10]
     }
   );
-  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2).defender, "c1");
+  assert.equal(c.secondaryDefenderTackle("rb", 2.2, 2.2).defender, "c1");
   vm.runInContext("D.c1=[100,290]", c);
-  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2), null);
+  assert.equal(c.secondaryDefenderTackle("rb", 2.2, 2.2), null);
   vm.runInContext("D.c1=[100,311];cur.bk={rb:'c1'}", c);
-  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2), null);
+  assert.equal(c.secondaryDefenderTackle("rb", 2.2, 2.2), null);
 });
 
-test("a cornerback only finishes a correct read after primary pursuit misses", () => {
+test("a nearby teammate finishes a no-read play without moving the linebacker to the tackle", () => {
   const c = context(
-    "const END=5.4,DEFENDER_SPEED=0,D={c1:[100,311],c2:[400,100],m:[0,0]};\n" +
-      "let cur={ans:'R',ball:[{w:'qb',t:0},{w:'rb',t:2.2,f:2.2}],bk:{}},choice=null,phase='anim',t=2.2,pt=2.2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=0,score=0;\n" +
-      section("function pursuitPath", "opts.forEach(o=>"),
+    "const END=5.4,DEFENDER_SPEED=0,D={l1:[100,311],l2:[400,100],l3:[400,100],c1:[400,100],c2:[400,100],s1:[400,100],m:[0,0]};\n" +
+      "let cur={ans:'R',ball:[{w:'qb',t:0},{w:'rb',t:2.2,f:2.2}],bk:{}},choice='X',phase='anim',t=2.2,pt=2.2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=0,score=0;\n" +
+      section("function pursuitPath", "function pick") +
+      section("function mPos", "function outcome()"),
     {
       ballPos: () => [100, 302],
       pos: (_, time) => [100, 300 + (time - 2) * 10],
       mDef: () => [0, 0],
-      key: () => "R",
-      snapTimingQuality: () => 1,
-      setBtns: () => {},
-      msg: {},
-      document: { getElementById: () => ({}) }
+      clamp: (n, min, max) => Math.max(min, Math.min(max, n))
     }
   );
-  c.pick("R");
-  assert.equal(vm.runInContext("tk.secondaryDefender", c), "c1");
-  assert.ok(vm.runInContext("pursuit.length", c) > 1);
+  vm.runInContext("autoTackle=automaticTackleForPlay(); applyAutomaticTackle(2.2)", c);
+  assert.equal(vm.runInContext("tk.secondaryDefender", c), "l1");
+  assert.deepEqual([...c.mPos(2.3)], [0, 0]);
+  vm.runInContext("tk=null;D.l1=[100,500]", c);
+  assert.equal(vm.runInContext("automaticTackleForPlay()", c), null);
 });
 
 test("pursuit ends at the goal line rather than chasing beyond a touchdown", () => {
