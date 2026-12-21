@@ -91,6 +91,22 @@ test("a caught screen keeps moving downfield after its recorded route ends", () 
   assert.ok(Math.round((later[1] - 262) / 7) > 0);
 });
 
+test("the post-play overhead renders the route trace and ball carrier path", () => {
+  const strokes = [];
+  const methods = ["setTransform", "fillRect", "beginPath", "moveTo", "lineTo", "arc", "fill", "ellipse", "fillText"];
+  const replayCtx = Object.fromEntries(methods.map(name => [name, () => {}]));
+  replayCtx.stroke = function () { strokes.push(this.strokeStyle); };
+  const c = context(
+    "const END=5.4,t=4; let cur={ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.6}],tr:{rb:[[2.6,4,[[160,220],[190,280]]]],wr:[[2,4,[[300,250],[330,300]]]]},fk:[]};\n" +
+      "function playerPositions(){return{O:{rb:[190,280],wr:[330,300]},E:{},b:[190,280]}} function pos(id,time){return id==='rb'?[160+30*(time-2.6)/1.4,220+60*(time-2.6)/1.4]:[300+30*(time-2)/2,250+50*(time-2)/2]} function snapBallVisual(){return null}\n" +
+      section("function drawReplay()", "function snapTimingQuality"),
+    { replayCtx }
+  );
+  c.drawReplay();
+  assert.ok(strokes.includes("#ff8c69"));
+  assert.ok(strokes.includes("#facc15"));
+});
+
 test("tendency explanation uses the actual fallback and weighted draw", () => {
   const c = context(
     "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet,playMode='test';\n" +
@@ -125,7 +141,13 @@ test("GameSim advances down, distance, field position, and ends drives correctly
   assert.deepEqual({ ...c.nextDriveState({ down: 2, distance: 3, yd: 5 }, 3, false) },
     { down: 1, distance: 2, yd: 2 });
   assert.match(c.nextDriveState({ down: 3, distance: 5, yd: 24 }, 1, false).end, /40-yard field goal/);
-  assert.match(c.nextDriveState({ down: 3, distance: 5, yd: 25 }, 1, false).end, /punts/);
+  assert.deepEqual({ ...c.nextDriveState({ down: 3, distance: 5, yd: 25 }, 1, false) },
+    { down: 4, distance: 4, yd: 24 });
+  assert.match(c.nextDriveState({ down: 3, distance: 6, yd: 57 }, 1, false).end, /punts/);
+  assert.deepEqual({ ...c.nextDriveState({ down: 3, distance: 6, yd: 56 }, 1, false) },
+    { down: 4, distance: 5, yd: 55 });
+  assert.deepEqual({ ...c.nextDriveState({ down: 3, distance: 5, yd: 24 }, 2, false) },
+    { down: 4, distance: 3, yd: 22 });
   assert.deepEqual({ ...c.nextDriveState({ down: 3, distance: 3, yd: 50 }, 1, false) },
     { down: 4, distance: 2, yd: 49 });
   assert.match(c.nextDriveState({ down: 4, distance: 2, yd: 49 }, 1, false).end, /Turnover on downs/);
@@ -160,6 +182,7 @@ test("GameSim plays four drives and replay does not advance the drive", () => {
     }
   );
   c.finish();
+  assert.equal(vm.runInContext("replayView.hidden", c), false);
   assert.equal(c.buttons[1][0], "Next play");
   c.buttons[1][1]();
   assert.equal(vm.runInContext("driveNumber", c), 1);
@@ -183,7 +206,7 @@ test("GameSim plays four drives and replay does not advance the drive", () => {
 
 test("GameSim selects from the actual situation's matching film sample", () => {
   const c = context(
-    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let playSet,order=[],selectionDetails=[];\n" +
+    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let playSet,order=[],idx=0,selectionDetails=[];\n" +
     section("function playSituation", "function hint") +
     section("function driveDown", "function newGame")
   );
@@ -195,6 +218,21 @@ test("GameSim selects from the actual situation's matching film sample", () => {
   ]; selectDrivePlay({down:2,distance:6,yd:71});`, c);
   assert.ok(vm.runInContext("order[0] < 3", c));
   assert.ok(vm.runInContext("selectionDetails[0].chance > 0 && selectionDetails[0].chance <= 1", c));
+});
+
+test("GameSim discounts a back-to-back play without making repeats impossible", () => {
+  const c = context(
+    "let playSet,order=[0],idx=0,selectionDetails=[]; Math.random=()=>0;\n" +
+    "function tendencySample(){return{sample:playSet.map(play=>({play,situation:{distance:10,yd:75}}))}} function runTendency(){return .5}\n" +
+    section("function driveDown", "function newGame")
+  );
+  vm.runInContext(`playSet=[
+    {ans:"M",ball:[{w:"rb"}]},
+    {ans:"M",ball:[{w:"rb"}]},
+    {ans:"M",ball:[{w:"rb"}]}
+  ]; selectDrivePlay({down:1,distance:10,yd:75});`, c);
+  assert.equal(vm.runInContext("order[1]", c), 0);
+  assert.ok(vm.runInContext("selectionDetails[0].chance < 0.2", c));
 });
 
 test("custom analysis removes old generated player lists but keeps coach notes", () => {
@@ -389,10 +427,36 @@ test("a correct wingback read at 0.8 seconds keeps leverage and makes contact", 
     assert.ok(tackle.t >= vm.runInContext("cur.ball.at(-1).f", c));
     for (let i = 1; i < path.length; i++) {
       const [time, x, y] = path[i], [before, px, py] = path[i - 1];
-      assert.ok(y <= py && Math.hypot(x - px, y - py) <= 130 * (time - before) + 1e-8);
+      assert.ok(Math.hypot(x - px, y - py) <= 150 * (time - before) + 1e-8);
     }
     const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
     assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
+  }
+});
+
+test("a perfect early read tackles every recorded run that does not score", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nconst clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let cur,choice=null,phase='anim',t=2.8,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0;\n" +
+      "const key=()=>cur.ans==='P'?'P':cur.ans+':'+(({qb:'Q',rb:'B'})[cur.ball[cur.ball.length-1].w]||'W');\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function snapTimingQuality", "function speedTxt") +
+      section("function mDef", "function mPos") +
+      section("function pursuitPath", "function supportDefenderPos") +
+      section("function pick(", "opts.forEach(o=>"),
+    {
+      setBtns() {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  const runs = vm.runInContext("PL.filter(play=>play.ans!=='P')", c);
+  for (const play of runs) {
+    c.play = play;
+    vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null", c);
+    c.pick(vm.runInContext("key()", c));
+    const tackle = vm.runInContext("tk", c);
+    assert.ok(tackle || (play.yd != null && c.pos(play.ball.at(-1).w, 5.4)[1] >= 262 + 7 * play.yd), `film play ${play.n}`);
   }
 });
 

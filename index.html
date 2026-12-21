@@ -56,6 +56,7 @@ body:not(.menu) main>h1{grid-area:h}
 body:not(.menu) main>.sub{grid-area:s}
 body:not(.menu) main>.bar{grid-area:b}
 body:not(.menu) main>#views{grid-area:c;min-height:0;width:100%;height:100%}
+body.game-over #views{position:relative}
 body:not(.menu) #cv{width:100%;height:100%;max-width:none;max-height:none;margin:0}
 body.replay #views{display:grid;grid-template-columns:minmax(0,3fr) minmax(180px,1fr);gap:8px}
 body.replay #cv{grid-area:auto;min-width:0;min-height:0;object-fit:contain}
@@ -63,6 +64,8 @@ body.replay #cv{grid-area:auto;min-width:0;min-height:0;object-fit:contain}
 #replay-view:not([hidden]){display:flex;flex-direction:column;align-items:center}
 #formation-label{font-size:.85rem;font-weight:bold}
 #replay-cv{width:100%;height:100%;min-height:0;object-fit:contain;max-height:none}
+body.game-over #replay-view:not([hidden]){position:absolute;z-index:2;right:8px;bottom:8px;width:clamp(112px,14vw,190px);height:calc(clamp(112px,14vw,190px)*1.34);border:1px solid #92999e;box-shadow:0 3px 16px #000b}
+body.game-over #replay-cv{height:0;flex:1}
 body:not(.menu) main>#msg{grid-area:m;min-height:1.4em;margin:0}
 body:not(.menu) main>#btns{grid-area:o}
 body:not(.menu) main>#res{grid-area:r;margin:0;overflow:auto}
@@ -75,6 +78,7 @@ body.replay #views{grid-template-columns:1fr}
 body.replay #replay-cv{width:min(100%,360px);height:auto}
 body:not(.menu) main>#btns{position:fixed;left:8px;right:8px;bottom:8px;z-index:4;padding:4px;background:var(--bg)}
 body:not(.menu) main>#res{margin-top:8px}
+body.game-over #replay-view:not([hidden]){width:112px;height:154px}
 }
 .creator-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
 .creator-form label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;font-weight:700}
@@ -192,6 +196,10 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 body:not(.menu) #res{--good:#5fd183;--bad:#f08670;background:#101215;color:#f5f5f3;border-color:#555b61}
 body:not(.menu) #res button{background:#17191c;color:#fff;border-color:#62686c}
 @media(prefers-reduced-motion:reduce){.menu #cv{filter:brightness(.85)}}
+.menu:not(.creator) #res button{min-height:64px;padding:16px 18px;font-family:Impact,"Arial Black","Rockwell Extra Bold","Courier New",monospace;font-weight:900;letter-spacing:.045em;text-transform:uppercase;text-shadow:1px 2px 0 #343a3d;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4)}
+.menu:not(.creator) #res:not(.main-menu) button{font-size:clamp(1.15rem,3.8vw,1.8rem)}
+.menu #res .dev-button{min-height:52px;padding:10px 14px;font-size:.95rem}
+.menu:not(.creator) #res button:hover:not(:disabled){border-color:#a9cdb2;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),0 0 0 1px #a9cdb2}
 </style>
 </head>
 <body>
@@ -427,6 +435,8 @@ c.setTransform(2,0,0,2,0,0);
 for(let y=0;y<480;y+=40){c.fillStyle=(y/40)%2?"#2b7a3b":"#318a44";c.fillRect(0,y,360,40)}
 c.strokeStyle="rgba(255,255,255,.4)";c.lineWidth=1;for(let y=0;y<480;y+=35){c.beginPath();c.moveTo(0,y);c.lineTo(360,y);c.stroke()}
 c.strokeStyle="#facc15";c.beginPath();c.moveTo(0,262);c.lineTo(360,262);c.stroke();
+const carrier=cur.ball[cur.ball.length-1].w,carrierEvent=cur.ball[cur.ball.length-1],carrierStart=carrier==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(carrierEvent.f??carrierEvent.t),routePlayers=[...new Set([...Object.keys(cur.tr||{}).filter(id=>["qb","rb","wb","rw","wr","te"].includes(id)),carrier])];
+routePlayers.forEach((id,index)=>{if(!cur.tr?.[id]&&id!==carrier)return;const start=id===carrier?carrierStart:2,end=Math.min(t,END);if(end<=start)return;c.beginPath();for(let time=start;time<=end+.001;time+=.08){const p=pos(id,Math.min(time,end));if(time===start)c.moveTo(p[0],p[1]);else c.lineTo(p[0],p[1])}const last=pos(id,end);c.lineTo(last[0],last[1]);c.strokeStyle=id===carrier?"#facc15":["#63d9ff","#ff8c69","#c9a7ff","#8fe0a2"][index%4];c.lineWidth=id===carrier?3:2;c.lineCap="round";c.stroke()});
 function player(id,p,off){c.fillStyle=off?"#f4f4ef":"#17191c";c.strokeStyle=id==="m"?"#facc15":off?"#333":"#e6e6e6";c.lineWidth=2;c.beginPath();c.arc(p[0],p[1],8,0,Math.PI*2);c.fill();c.stroke();c.fillStyle=off?"#17191c":"#fff";c.font="bold 7px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(id==="m"?"YOU":id.toUpperCase(),p[0],p[1])}
 for(const id in E)player(id,E[id],false);
 for(const id in O)player(id,O[id],true);
@@ -816,7 +826,7 @@ res.innerHTML=`<p class="how-eyebrow">From film to field</p>
 <div class="how-step"><span class="how-step-number">02</span><div><h3>Build the play</h3><p>Formations and player movements are recreated by hand in the game.</p></div></div>
 <div class="how-step"><span class="how-step-number">03</span><div><h3>Make the read</h3><p>Watch the offense, recognize the play, and make your call.</p></div></div>
 <div class="how-step"><span class="how-step-number">04</span><div><h3>Realplay</h3><p>Play 15 film plays in their recorded down, distance, and field position when available. Each draw is independent of your previous result; missing details stay unknown.</p></div></div>
-<div class="how-step"><span class="how-step-number">05</span><div><h3>GameSim</h3><p>Play four drives, each starting at the offense's 25-yard line. Each result updates the down, distance, and field position. Plays are weighted using recorded tendencies and similar situations, falling back to broader samples when film is sparse. These are estimates, not predictions. A touchdown, interception, safety, turnover on downs, punt, or field-goal attempt ends a drive. On fourth down the offense attempts a field goal within 40 yards (including 17 yards for the snap and end zone). Outside that range, it goes for 2 yards or less and punts on longer distances.</p></div></div>
+<div class="how-step"><span class="how-step-number">05</span><div><h3>GameSim</h3><p>Play four drives, each starting at the offense's 25-yard line. Each result updates the down, distance, and field position. Plays are weighted using recorded tendencies and similar situations, falling back to broader samples when film is sparse; a back-to-back repeat is less likely. These are estimates, not predictions. On a failed third down, the offense punts on fourth-and-5 or longer behind its own 45, or attempts a field goal on fourth-and-4 or longer when the kick is 40 yards or less. Otherwise, it plays fourth down. Touchdowns, turnovers, and fourth-down stops also end drives.</p></div></div>
 </div><button id="how-back" type="button">Back to menu</button>`;
 document.getElementById("how-back").onclick=menu1;
 }
@@ -837,13 +847,13 @@ if(yd===100)return{end:"Safety! The drive is over."};
 if(gain>=state.distance)return{down:1,distance:Math.min(10,yd),yd};
 const down=state.down+1,distance=state.distance-gain;
 if(down>4)return{end:"Turnover on downs! The drive is over."};
-if(down===4){if(yd+17<=40)return{end:`Fourth down: ${yd+17}-yard field goal attempt. The drive is over.`};if(distance>2)return{end:"Fourth down: the offense punts. The drive is over."}}
+if(down===4){if(yd>55&&distance>4)return{end:"Fourth down: the offense punts. The drive is over."};if(distance>3&&yd+17<=40)return{end:`Fourth down: ${yd+17}-yard field goal attempt. The drive is over.`}}
 return{down,distance,yd};
 }
 function selectDrivePlay(state){
 const situation={dd:driveDown(state),yd:state.yd},sample=tendencySample(situation,playSet).sample,run=runTendency(situation,playSet);
 if(!sample.length)throw new Error("Cannot select a drive play without film plays.");
-const weights=sample.map(({play,situation:s})=>Math.max(.04,play.ans==="P"?1-run:run)/(1+Math.abs(s.distance-state.distance)/10+Math.abs(s.yd-state.yd)/100)),total=weights.reduce((a,b)=>a+b,0);
+const previous=order[idx],weights=sample.map(({play,situation:s})=>Math.max(.04,play.ans==="P"?1-run:run)/(1+Math.abs(s.distance-state.distance)/10+Math.abs(s.yd-state.yd)/100)*(playSet.indexOf(play)===previous ? .25 : 1)),total=weights.reduce((a,b)=>a+b,0);
 let roll=Math.random()*total,index=0;for(;index<weights.length-1&&roll>=weights[index];index++)roll-=weights[index];
 order.push(playSet.indexOf(sample[index].play));selectionDetails.push({chance:weights[index]/total});
 }
@@ -854,15 +864,15 @@ document.getElementById("sc").textContent="Score 0";loadPlay();
 }
 function quitGame(){choice=null;phase="ready";replayView.hidden=true;document.body.classList.remove("replay");if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
-function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false,speed=holdLeverage?PASS_PURSUIT_SPEED:DEFENDER_SPEED,lateralThreshold=16){
+function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false,speed=holdLeverage?PASS_PURSUIT_SPEED:DEFENDER_SPEED,lateralThreshold=16,aggressive=false){
 const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
 while(time<=END){
 const target=pos(id,time),dx=target[0]-x,dy=target[1]+2-y,distance=Math.hypot(dx,dy);
 if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
 if(time>=possession&&time>=start+.12&&distance<=8)return{path,time};
-if(time>=possession&&target[1]>y&&distance>8)return{path,time:null};
+if(time>=possession&&target[1]>y&&distance>8&&!aggressive)return{path,time:null};
 if(time===END)break;
-const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>lateralThreshold?0:Math.min(0,dy),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,speed*(next-time));
+const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>lateralThreshold?0:aggressive?dy:Math.min(0,dy),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,speed*(next-time));
 if(forwardDistance){x+=dx/forwardDistance*step;y+=forwardDy/forwardDistance*step}
 time=next;path.push([time,x,y]);
 }
@@ -933,13 +943,13 @@ if(choice!==null||phase!=="anim")return;
 const completedTackle=tk?.secondaryDefender&&t>=tk.t?tk:null;
 choice=a;pt=Math.max(t,2);rs=rt;tk=completedTackle;df=null;pursuit=null;
 if(a===key()&&!tk){
-const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt),pursuitStart=pt+[0,.08,.2][dif]+(1-quality)*[.15,.35,.55][dif],goalLine=cur.yd!=null?262+7*cur.yd:null;
+const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt),earlyRead=quality>=.85,pursuitStart=pt+[0,.08,.2][dif]+(1-quality)*[.15,.35,.55][dif],goalLine=cur.yd!=null?262+7*cur.yd:null,runPursuitSpeed=earlyRead?150:DEFENDER_SPEED;
 if(a==="P"){
 const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);
 if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};
 else{const start=Math.max(pursuitStart,e.t),chase=pursuitPath(id,catchTime,start,a0,goalLine,true);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}
 }else{
-const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),wing=id==="wb"||id==="rw",chase=wing?pursuitPath(id,possession,pursuitStart,a0,goalLine,true,WING_PURSUIT_SPEED,8):pursuitPath(id,possession,pursuitStart,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
+const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),wing=id==="wb"||id==="rw",chase=wing?pursuitPath(id,possession,pursuitStart,a0,goalLine,!earlyRead,Math.max(WING_PURSUIT_SPEED,runPursuitSpeed),8,earlyRead):pursuitPath(id,possession,pursuitStart,a0,goalLine,false,runPursuitSpeed,16,earlyRead);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
 }
 }
 if(autoTackle&&!df&&(!tk||autoTackle.time<tk.t))tk={id:cur.ball[cur.ball.length-1].w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:autoTackle.defender};
@@ -956,7 +966,7 @@ function advanceGameSim(next){
 if(next.end){driveNumber++;drive=initialDrive()}else drive=next;
 selectDrivePlay(drive);idx++;loadPlay();
 }
-function finish(){const ok=choice===key();setBtns(false);replayView.hidden=true;document.body.classList.remove("replay");document.body.classList.add("game-over");msg.textContent="";const next=playMode==="sim"?nextDriveState(drive,yds(),!!df?.pick):null,last=next?!!next.end&&driveNumber===DRIVE_COUNT:idx===order.length-1,summary=[(speedTxt()+outcome()).trim(),["Play: "+lab(key())+".",playMode==="sim"?"":playNote(cur),next?(next.end||`${yds()} yards. Next: ${driveDown(next)}, ${next.yd} yards to goal.`):sit().trim()].filter(Boolean).join(" "),tendencyText(cur,playSet)].filter(Boolean).join("\n\n");
+function finish(){const ok=choice===key();setBtns(false);replayView.hidden=false;document.getElementById("formation-label").textContent="Route · "+formationForPlay(cur);document.body.classList.remove("replay");document.body.classList.add("game-over");msg.textContent="";const next=playMode==="sim"?nextDriveState(drive,yds(),!!df?.pick):null,last=next?!!next.end&&driveNumber===DRIVE_COUNT:idx===order.length-1,summary=[(speedTxt()+outcome()).trim(),["Play: "+lab(key())+".",playMode==="sim"?"":playNote(cur),next?(next.end||`${yds()} yards. Next: ${driveDown(next)}, ${next.yd} yards to goal.`):sit().trim()].filter(Boolean).join(" "),tendencyText(cur,playSet)].filter(Boolean).join("\n\n");
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",summary,[["Watch again",()=>{document.body.classList.remove("game-over");document.body.classList.add("replay");replayView.hidden=false;document.getElementById("formation-label").textContent="Overhead · "+formationForPlay(cur);quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):next?.end?"Next drive":"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else if(next)advanceGameSim(next);else{idx++;loadPlay()}},1]])}
 function end(){const total=idx+1,v=score>=total*.8?"You’re reading this offense like a veteran.":score>=total*.6?"Solid read. Try another play and see if you can improve.":"Keep studying the play and try again.";msg.textContent="";quitBtn.hidden=true;const testPlay=playMode==="test";show("","Final: "+score+" of "+total,v,[["Main menu",menu1],[testPlay?"Test again":"Play again",()=>{if(testPlay)startCustomPlay(playSet[order[0]]);else newGame()},1]])}
 function drawMenuBackground(dt){
