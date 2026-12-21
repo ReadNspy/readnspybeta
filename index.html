@@ -332,7 +332,9 @@ const pr={d1:"ol1",d2:"ol2",d3:"ol4",d4:"ol5"};
 for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m")p=(pursuit||tk||df)?mPos(t):mDef(t);if(pr[id]&&t>2){const o=O[pr[id]],u=Math.min(1,(t-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&t>2.3&&!pr[id]&&id!=="m")for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(t-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
 if(cur.bk&&t>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math.min(1,(t-2.3)/.5);O[o]=[O[o][0]+(E[d][0]+7-O[o][0])*u,O[o][1]+(E[d][1]-14-O[o][1])*u]}}
 for(const id in E){if(!pr[id]&&id!=="m")E[id][1]+=(pass?7:-13)*k}
-if(tk?.secondaryDefender&&t>tk.t-.2){const id=tk.secondaryDefender,target=pos(tk.id,tk.t),u=clamp((t-(tk.t-.2))/.2,0,1);if(E[id])E[id]=[E[id][0]+(target[0]-E[id][0])*u,E[id][1]+(target[1]-E[id][1])*u]}
+const cornerChase=!df&&autoTackle?.path&&(!tk||(tk.secondaryDefender===autoTackle.defender&&tk.t===autoTackle.time))?autoTackle:null;
+if(cornerChase&&t>=cornerChase.path[0][0])E[cornerChase.defender]=pathPosition(cornerChase.path,t);
+else if(tk?.secondaryDefender&&t>tk.t-.2){const id=tk.secondaryDefender,target=pos(tk.id,tk.t),u=clamp((t-(tk.t-.2))/.2,0,1);if(E[id])E[id]=[E[id][0]+(target[0]-E[id][0])*u,E[id][1]+(target[1]-E[id][1])*u]}
 const camera=cameraView(t,E.m),cx=camera.x,cy=camera.y,cos=Math.cos(camera.angle),sin=Math.sin(camera.angle),depth=(x,y)=>(cy-y)*cos+(x-cx)*sin,P=(x,y,z)=>{const dx=x-cx,dy=cy-y,d=depth(x,y);if(d<5)return null;const s=F/d;return{x:W/2+(dx*cos-dy*sin)*s*1.65,y:H0+(EY-z)*s,s}};
 const clipNear=points=>{const clipped=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],da=depth(...a),db=depth(...b),insideA=da>=8,insideB=db>=8;if(insideA&&insideB)clipped.push(b);else if(insideA&&!insideB)clipped.push([a[0]+(b[0]-a[0])*(da-8)/(da-db),a[1]+(b[1]-a[1])*(da-8)/(da-db)]);else if(!insideA&&insideB)clipped.push([a[0]+(b[0]-a[0])*(da-8)/(da-db),a[1]+(b[1]-a[1])*(da-8)/(da-db)],b)}return clipped};
 const groundPolygon=(points,color)=>{const clipped=clipNear(points);if(clipped.length<3)return;const projected=clipped.map(([x,y])=>P(x,y,0));if(projected.some(point=>!point))return;c.fillStyle=color;c.beginPath();c.moveTo(projected[0].x,projected[0].y);projected.slice(1).forEach(point=>c.lineTo(point.x,point.y));c.closePath();c.fill()};
@@ -845,15 +847,42 @@ p[0]+=(b[0]-p[0])*.18*k;
 p[1]+=(pass?-2:7)*k+(pass?7:-13)*k;
 return p;
 }
-function secondaryDefenderTackle(id,possession,start,goalLine=null){
-let time=Math.max(possession,start);
-while(time<=END){
+function pathPosition(path,tm){
+if(tm<=path[0][0])return path[0].slice(1);
+for(let i=1;i<path.length;i++)if(tm<=path[i][0]){const a=path[i-1],b=path[i],u=(tm-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]}
+return path[path.length-1].slice(1);
+}
+function cornerPursuit(id,defender,start,goalLine){
+let time=start+.1;
+if(time>END)return null;
+let [x,y]=supportDefenderPos(defender,time);
+const path=[[time,x,y]],limit=Math.min(END,time+1.25);
+while(time<=limit){
 const target=pos(id,time);
 if(goalLine!==null&&target[1]>=goalLine)return null;
+const dx=target[0]-x,dy=target[1]-y,distance=Math.hypot(dx,dy);
+if(distance<=8)return{time,defender,path};
+if(time===limit)break;
+const next=Math.min(limit,time+.02),step=Math.min(distance,100*(next-time));
+x+=dx/distance*step;y+=dy/distance*step;time=next;path.push([time,x,y]);
+}
+return null;
+}
+function secondaryDefenderTackle(id,possession,start,goalLine=null){
+let time=Math.max(possession,start),best=null;
+const attempted=new Set();
+while(time<=END){
+if(best&&time>=best.time)return best;
+const target=pos(id,time);
+if(goalLine!==null&&target[1]>=goalLine)return best;
 const ahead=pos(id,Math.min(END,time+.02)),vx=ahead[0]-target[0],vy=ahead[1]-target[1],motion=Math.hypot(vx,vy);
 for(const defender of["l1","l2","l3","c1","c2","s1"]){
 if(!D[defender]||Object.values(cur.bk||{}).includes(defender))continue;
 const p=supportDefenderPos(defender,time),dx=p[0]-target[0],dy=p[1]-target[1],distance=Math.hypot(dx,dy);
+if(cur.ans==="P"&&(defender==="c1"||defender==="c2")){
+if(distance<=35&&!attempted.has(defender)){attempted.add(defender);const chase=cornerPursuit(id,defender,time,goalLine);if(chase&&(!best||chase.time<best.time))best=chase}
+continue;
+}
 if((defender==="c1"||defender==="c2")&&motion>0){const along=(dx*vx+dy*vy)/motion,across=Math.abs(dx*vy-dy*vx)/motion;if(along>0&&along<=8&&across<=5)return{time,defender}}
 else if(distance<=8)return{time,defender};
 }
@@ -861,7 +890,7 @@ const next=Math.min(END,time+.02);
 if(next===time)break;
 time=next;
 }
-return null;
+return best;
 }
 function automaticTackleForPlay(){
 const e=cur.ball[cur.ball.length-1],id=e.w,possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),goalLine=cur.yd!=null?262+7*cur.yd:null;
@@ -897,9 +926,9 @@ function end(){const total=idx+1,v=score>=total*.8?"You’re reading this offens
 function drawMenuBackground(dt){
 if(reduceMotion.matches&&menuFrameRendered)return;
 if(!reduceMotion.matches){menuTime+=dt;if(menuTime>=END){menuTime=0;menuPlayIndex=(menuPlayIndex+1)%PL.length}}
-const previousPlay=cur,previousTime=t,previousTackle=tk,previousDefense=df,previousPursuit=pursuit;
-cur=PL[menuPlayIndex];t=menuTime;tk=null;df=null;pursuit=null;
-try{fp()}finally{cur=previousPlay;t=previousTime;tk=previousTackle;df=previousDefense;pursuit=previousPursuit}
+const previousPlay=cur,previousTime=t,previousTackle=tk,previousDefense=df,previousPursuit=pursuit,previousAutoTackle=autoTackle;
+cur=PL[menuPlayIndex];t=menuTime;tk=null;df=null;pursuit=null;autoTackle=null;
+try{fp()}finally{cur=previousPlay;t=previousTime;tk=previousTackle;df=previousDefense;pursuit=previousPursuit;autoTackle=previousAutoTackle}
 menuFrameRendered=true;
 }
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;

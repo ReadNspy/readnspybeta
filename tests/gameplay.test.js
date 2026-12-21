@@ -314,6 +314,58 @@ test("a cornerback can only make a secondary tackle when ahead and in the carrie
   assert.equal(c.secondaryDefenderTackle("rb", 2.2, 2.2), null);
 });
 
+test("a corner closes on a nearby catch and makes contact without teleporting", () => {
+  const c = context(
+    "const END=5.4,D={c1:[100,320],c2:[400,100]},cur={ans:'P',bk:{}};\n" +
+      section("function supportDefenderPos", "function pick"),
+    {
+      ballPos: () => [100, 300],
+      pos: (_, time) => [100, 300 + 20 * (time - 3)]
+    }
+  );
+  const tackle = c.secondaryDefenderTackle("wr", 3, 3);
+  assert.equal(tackle.defender, "c1");
+  assert.ok(tackle.time >= 3.1);
+  for (let i = 1; i < tackle.path.length; i++) {
+    const [time, x, y] = tackle.path[i], [before, px, py] = tackle.path[i - 1];
+    assert.ok(Math.hypot(x - px, y - py) <= 100 * (time - before) + 1e-8);
+  }
+  const [x, y] = c.pathPosition(tackle.path, tackle.time);
+  const receiver = c.pos("wr", tackle.time);
+  assert.ok(Math.hypot(x - receiver[0], y - receiver[1]) <= 8);
+  vm.runInContext("cur.bk={wr:'c1'}", c);
+  assert.equal(c.secondaryDefenderTackle("wr", 3, 3), null);
+  vm.runInContext("cur.bk={};D.c1=[400,100]", c);
+  assert.equal(c.secondaryDefenderTackle("wr", 3, 3), null);
+});
+
+test("a corner cannot catch a receiver who escapes faster or crosses the goal line", () => {
+  const c = context(
+    "const END=5.4,D={c1:[100,275],c2:[400,100]},cur={ans:'P',bk:{}};\n" +
+      section("function supportDefenderPos", "function pick"),
+    { ballPos: () => [100, 300], pos: (_, time) => [100, 300 + 150 * (time - 3)] }
+  );
+  assert.equal(c.secondaryDefenderTackle("wr", 3, 3), null);
+  vm.runInContext("D.c1=[100,310]", c);
+  assert.equal(c.secondaryDefenderTackle("wr", 3, 3, 310), null);
+});
+
+test("a nearby corner tackles the receiver on the real play-action pass", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur,tk=null,df=null;\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function supportDefenderPos", "function pick")
+  );
+  vm.runInContext("cur=PL.find(play=>play.n===13)", c);
+  const result = c.automaticTackleForPlay();
+  assert.equal(result.defender, "c2");
+  assert.ok(result.time >= vm.runInContext("cur.ball.at(-1).f", c));
+  c.resultTime = result.time;
+  assert.ok(vm.runInContext("pos(cur.ball.at(-1).w, END)[1]", c) -
+    vm.runInContext("pos(cur.ball.at(-1).w, resultTime)[1]", c) > 0);
+});
+
 test("a nearby teammate finishes a no-read play without moving the linebacker to the tackle", () => {
   const c = context(
     "const END=5.4,DEFENDER_SPEED=0,D={l1:[100,311],l2:[400,100],l3:[400,100],c1:[400,100],c2:[400,100],s1:[400,100],m:[0,0]};\n" +
