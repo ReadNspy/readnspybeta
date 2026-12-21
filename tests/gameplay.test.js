@@ -227,6 +227,43 @@ test("pursuit follows the current carrier instead of running backward toward a f
   }
 });
 
+test("a cornerback can only make a secondary tackle when ahead and in the carrier's path", () => {
+  const c = context(
+    "const END=5.4,D={c1:[100,311],c2:[400,100]},cur={ans:'R',bk:{}};\n" +
+      section("function cornerPos", "function pick"),
+    {
+      ballPos: () => [100, 300],
+      pos: (_, time) => [100, 300 + (time - 2) * 10]
+    }
+  );
+  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2).defender, "c1");
+  vm.runInContext("D.c1=[100,290]", c);
+  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2), null);
+  vm.runInContext("D.c1=[100,311];cur.bk={rb:'c1'}", c);
+  assert.equal(c.secondaryCornerTackle("rb", 2.2, 2.2), null);
+});
+
+test("a cornerback only finishes a correct read after primary pursuit misses", () => {
+  const c = context(
+    "const END=5.4,DEFENDER_SPEED=0,D={c1:[100,311],c2:[400,100],m:[0,0]};\n" +
+      "let cur={ans:'R',ball:[{w:'qb',t:0},{w:'rb',t:2.2,f:2.2}],bk:{}},choice=null,phase='anim',t=2.2,pt=2.2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=0,score=0;\n" +
+      section("function pursuitPath", "opts.forEach(o=>"),
+    {
+      ballPos: () => [100, 302],
+      pos: (_, time) => [100, 300 + (time - 2) * 10],
+      mDef: () => [0, 0],
+      key: () => "R",
+      snapTimingQuality: () => 1,
+      setBtns: () => {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  c.pick("R");
+  assert.equal(vm.runInContext("tk.secondaryDefender", c), "c1");
+  assert.ok(vm.runInContext("pursuit.length", c) > 1);
+});
+
 test("pursuit ends at the goal line rather than chasing beyond a touchdown", () => {
   const c = context(
     "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),

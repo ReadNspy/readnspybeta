@@ -29,17 +29,20 @@ test("handoffs do not reveal the carrier before the tackle", () => {
   assert.equal(c.cameraView(2.6, [220, 286]).angle, 0);
 });
 
-test("pass tracking begins on the throw and follows the receiver", () => {
+test("pass tracking follows the ball in flight and returns after the catch", () => {
   const c = setup({ ans: "P", ball: [{ w: "qb" }, { w: "wr", t: 2.5, f: 3.2 }] });
   assert.equal(c.cameraView(2.49, [165, 286]).angle, 0);
   const firstTurn = c.cameraView(2.8, [165, 286]).angle;
   assert.ok(firstTurn > 0);
   assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
-  assert.ok(firstTurn < c.cameraView(3.3, [165, 286]).angle);
+  const atCatch = c.cameraView(3.2, [165, 286]).angle;
+  assert.ok(firstTurn <= atCatch);
+  assert.ok(c.cameraView(3.4, [165, 286]).angle < atCatch);
+  assert.ok(Math.abs(atCatch - Math.atan2(75, 8)) < 1e-8);
   c.df = { near: true };
   assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
   assert.ok(c.cameraView(3.56, [165, 286]).angle > 0);
-  assert.equal(c.cameraView(3.86, [165, 286]).angle, 0);
+  assert.equal(c.cameraView(3.61, [165, 286]).angle, 0);
 });
 
 test("turning toward the tackle never teleports the camera", () => {
