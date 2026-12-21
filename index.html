@@ -208,7 +208,7 @@ const MA=[0,2,[[98,230],[170,224]]];
 const LB={L:"run left",M:"run up the middle",R:"run right",P:"pass"};
 const END=5.4;
 const GAME_LENGTH=15;
-const CARRIER_SPEED=87,DEFENDER_SPEED=80;
+const CARRIER_SPEED=87,DEFENDER_SPEED=80,PASS_PURSUIT_SPEED=120;
 const PL0=[
 {ans:"R",tr:{wb:[MA,[2,2.55,[[170,224],[186,226]]],[2.55,4,[[186,226],[250,226],[282,300],[287,400]]]],qb:[[2,2.55,[[180,232],[186,228]]]],rb:[[2,3.2,[[180,205],[230,240],[270,300]]]]},ball:[{w:"qb",t:0},{w:"wb",t:2.55,f:2.8}],n:3,dd:"1st & 10",bk:{rb:"l2",te:"d1"},note:"The wingback came across, took the handoff and kept going right. Remember this motion."},
 {ans:"M",tr:{wb:[MA,[2,3,[[170,224],[200,250],[215,275]]]],qb:[[2,2.5,[[180,232],[180,226]]]],rb:[[2,2.5,[[180,205],[180,222]]],[2.5,3.9,[[180,222],[180,262],[180,300],[182,400]]]]},ball:[{w:"qb",t:0},{w:"rb",t:2.5,f:2.75}],n:4,dd:"2nd & 10",bk:{wb:"d4",te:"d1"},note:"Same motion as play 1, but this time the wingback turned into a blocker and the back ran up the middle."},
@@ -827,7 +827,7 @@ document.getElementById("sc").textContent="Score 0";loadPlay();
 }
 function quitGame(){choice=null;phase="ready";if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
-function pursuitPath(id,possession,start,origin,goalLine=null){
+function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false){
 const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
 while(time<=END){
 const target=pos(id,time),dx=target[0]-x,dy=target[1]+2-y,distance=Math.hypot(dx,dy);
@@ -835,7 +835,7 @@ if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null}
 if(time>=possession&&time>=start+.12&&distance<=8)return{path,time};
 if(time>=possession&&target[1]>y&&distance>8)return{path,time:null};
 if(time===END)break;
-const next=Math.min(END,time+.02),forwardDy=Math.min(0,dy),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,DEFENDER_SPEED*(next-time));
+const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>16?0:Math.min(0,dy),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,(holdLeverage?PASS_PURSUIT_SPEED:DEFENDER_SPEED)*(next-time));
 if(forwardDistance){x+=dx/forwardDistance*step;y+=forwardDy/forwardDistance*step}
 time=next;path.push([time,x,y]);
 }
@@ -910,7 +910,7 @@ const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality
 if(a==="P"){
 const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);
 if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};
-else{const start=Math.max(pursuitStart,e.t),chase=pursuitPath(id,catchTime,start,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}
+else{const start=Math.max(pursuitStart,e.t),chase=pursuitPath(id,catchTime,start,a0,goalLine,true);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}
 }else{
 const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),chase=pursuitPath(id,possession,pursuitStart,a0,goalLine);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
 }

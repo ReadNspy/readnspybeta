@@ -183,7 +183,7 @@ test("new custom plays store coach notes without generated player lists", () => 
 
 test("pass tackles require a reachable receiver, and escapes remain valid reads", () => {
   const c = context(
-    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
+    "const END=5.4, DEFENDER_SPEED=80, PASS_PURSUIT_SPEED=120; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
     section("function pursuitPath", "opts.forEach(o=>") +
     section("function outcome()", "function draw()"),
     {
@@ -207,6 +207,35 @@ test("pass tackles require a reachable receiver, and escapes remain valid reads"
   assert.equal(vm.runInContext("df", c), null);
   assert.match(c.outcome(), /out of reach/);
   assert.equal(vm.runInContext("score", c), 1);
+});
+
+test("a 0.7-second pass read holds leverage and tackles the reachable bubble screen", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur=PL.find(play=>play.n===30),choice=null,phase='anim',t=2.7,pt=2,rt=2.2,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0;\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function snapTimingQuality", "function speedTxt") +
+      section("function mDef", "function mPos") +
+      section("function pursuitPath", "opts.forEach(o=>"),
+    {
+      clamp: (n, min, max) => Math.max(min, Math.min(max, n)),
+      key: () => "P",
+      setBtns: () => {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  c.pick("P");
+  const tackle = vm.runInContext("tk", c), path = vm.runInContext("pursuit", c);
+  assert.ok(tackle?.pass && !tackle.secondaryDefender);
+  assert.ok(tackle.t >= vm.runInContext("cur.ball.at(-1).f", c));
+  assert.ok(Math.round((c.pos(tackle.id, tackle.t)[1] - 262) / 7) <= 3);
+  for (let i = 1; i < path.length; i++) {
+    const [time, x, y] = path[i], [before, px, py] = path[i - 1];
+    assert.ok(y <= py && Math.hypot(x - px, y - py) <= 120 * (time - before) + 1e-8);
+  }
+  const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
+  assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
 });
 
 test("a run cannot be tackled before the handoff is complete", () => {
