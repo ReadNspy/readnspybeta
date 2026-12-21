@@ -299,13 +299,13 @@ function cameraView(tm,defender){
 const baseX=defender[0],baseY=defender[1]+16;
 let angle=0;
 const throwEvent=cur.ans==="P"&&cur.ball.length>1?cur.ball[cur.ball.length-1]:null;
-if(throwEvent?.f&&tm>=throwEvent.t&&tm<throwEvent.f+.4){
-const target=ballPos(Math.min(tm,throwEvent.f));
+if(throwEvent?.f&&tm>=throwEvent.t){
+const brokenUp=!!df?.near,target=tm<throwEvent.f||brokenUp?ballPos(Math.min(tm,throwEvent.f)):pos(throwEvent.w,tm);
 let weight=clamp((tm-throwEvent.t)/.25,0,1);
-if(tm>throwEvent.f)weight*=clamp((throwEvent.f+.4-tm)/.4,0,1);
+if(brokenUp&&tm>throwEvent.f)weight*=clamp((throwEvent.f+.4-tm)/.4,0,1);
 angle=Math.atan2(target[0]-baseX,Math.max(8,baseY-target[1]))*weight;
 }
-if(tk&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
+if(tk&&cur.ans!=="P"&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
 const target=pos(tk.id,tm);
 const start=Math.min(tk.t,Math.max(pt,tk.t-.75));
 const weight=tm>=tk.t?1:clamp((tm-start)/Math.max(.001,tk.t-start),0,1);
