@@ -64,7 +64,7 @@ body.replay #cv{grid-area:auto;min-width:0;min-height:0;object-fit:contain}
 #replay-view:not([hidden]){display:flex;flex-direction:column;align-items:center}
 #formation-label{font-size:.85rem;font-weight:bold}
 #replay-cv{width:100%;height:100%;min-height:0;object-fit:contain;max-height:none}
-body.game-over #replay-view:not([hidden]){position:absolute;z-index:2;right:8px;bottom:8px;width:clamp(112px,14vw,190px);height:calc(clamp(112px,14vw,190px)*1.34);border:1px solid #92999e;box-shadow:0 3px 16px #000b}
+body.game-over #replay-view:not([hidden]){position:absolute;z-index:2;right:8px;bottom:8px;width:min(34%,260px,calc((100% - 16px)*.7));height:min(calc(100% - 16px),340px);border:1px solid #92999e;box-shadow:0 3px 16px #000b}
 body.game-over #replay-cv{height:0;flex:1}
 body:not(.menu) main>#msg{grid-area:m;min-height:1.4em;margin:0}
 body:not(.menu) main>#btns{grid-area:o}
@@ -78,7 +78,7 @@ body.replay #views{grid-template-columns:1fr}
 body.replay #replay-cv{width:min(100%,360px);height:auto}
 body:not(.menu) main>#btns{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:4;padding:4px;background:var(--bg)}
 body:not(.menu) main>#res{margin-top:8px}
-body.game-over #replay-view:not([hidden]){width:112px;height:154px}
+body.game-over #replay-view:not([hidden]){width:42%;height:calc(100% - 16px)}
 }
 @media(max-width:600px) and (orientation:portrait){
 body:not(.menu) main>.bar{gap:6px;padding:8px;font-size:clamp(1.15rem,4.6vw,1.45rem)}
@@ -182,7 +182,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 .menu button.pri{background:#1b3325;color:#fff;border-color:#597a64}
 .menu button:hover:not(:disabled){background:#30353a}
 .menu #res.main-menu .row{flex-direction:column;gap:0}
-.menu #res.main-menu .row button{background:transparent;color:#fff;border:0;border-bottom:1px solid #70777a;border-radius:0;text-align:left;font-size:2.1rem;font-weight:900;letter-spacing:.03em;text-shadow:1px 2px 0 #515857;padding:22px 12px}
+.menu #res.main-menu .row button{background:transparent;color:#fff;border:0;border-bottom:1px solid #70777a;border-radius:0;text-align:left;font-size:clamp(2.4rem,4vw,3.4rem);font-weight:900;letter-spacing:.03em;text-shadow:1px 2px 0 #515857;padding:26px 12px}
 .menu #res.main-menu .row button:hover{background:rgba(255,255,255,.1)}
 .menu #res.main-menu .row button:first-child::after{content:"COMING SOON";display:block;color:#c5ccbe;font:700 .7rem/1.4 "Trebuchet MS",sans-serif;font-style:normal;letter-spacing:.14em}
 .menu #res.main-menu .dev-button{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;min-height:44px;padding:8px 12px;background:rgba(15,17,19,.85);border:1px solid #62686c;border-radius:8px;font-size:.8rem}
@@ -205,7 +205,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 .menu #res.mode-screen h3{margin:24px 0 8px}
 .menu #res.mode-screen .row button{padding:16px}
 @media(max-width:480px){.mode-choices{grid-template-columns:1fr}}
-@media(max-width:480px){.menu #res.main-menu .row button{font-size:1.8rem;padding:16px 10px}}
+@media(max-width:480px){.menu #res.main-menu .row button{font-size:clamp(1.9rem,8vw,2.4rem);padding:20px 10px}}
 @media(max-width:360px){.menu.home #res{padding:16px 10px}.menu.home #res h2{font-size:1.75rem}}
 body:not(.menu) #res{--good:#5fd183;--bad:#f08670;background:#101215;color:#f5f5f3;border-color:#555b61}
 body:not(.menu) #res button{background:#17191c;color:#fff;border-color:#62686c}
@@ -358,10 +358,11 @@ return{x:baseX,y:baseY,angle};
 
 function dot(p,r,fill,stroke,w){ctx.beginPath();ctx.arc(p[0],p[1],r,0,7);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=w||1.5;ctx.strokeStyle=stroke;ctx.stroke()}
 function playerPositions(tm){
-const k=tm>2?Math.min(1,(tm-2)/.5):0,pass=cur.ans==="P"&&!cur.pa,b=ballPos(tm),O={},E={};
+const k=tm>2?Math.min(1,(tm-2)/.5):0,pass=cur.ans==="P"&&!cur.pa,b=ballPos(tm),O={},E={},blocks=effectiveBlocks();
 for(const id in S){const p=pos(id,tm).slice();if(/^(ol|te)/.test(id)&&!cur.tr[id]){p[1]+=pass?-7*k:8*k;if(!pass){const A=cur.ans;p[0]+=(A==="R"?10:A==="L"?-10:A==="M"?(id==="ol1"||id==="ol2"||id==="te"?-6:id==="ol4"||id==="ol5"?6:0):0)*k}}O[id]=p}
+if(cur.ans==="M"&&D.l3){const u=clamp((tm-2.15)/.55,0,1);O.ol3=[O.ol3[0]+(D.l3[0]-O.ol3[0])*u,O.ol3[1]+(D.l3[1]-14-O.ol3[1])*u]}
 const pr={d1:"ol1",d2:"ol2",d3:"ol4",d4:"ol5"};
-for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m")p=(pursuit||tk||df)?mPos(tm):mDef(tm);if(pr[id]&&tm>2){const o=O[pr[id]],u=Math.min(1,(tm-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&tm>2.3&&!pr[id]&&id!=="m")for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(tm-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
+for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m")p=(pursuit||tk||df)?mPos(tm):mDef(tm);if(pr[id]&&tm>2){const o=O[pr[id]],u=Math.min(1,(tm-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(tm>2.3&&!pr[id]&&id!=="m")for(const o in blocks)if(blocks[o]===id){const q=O[o],u=Math.min(1,(tm-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
 if(cur.bk&&tm>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math.min(1,(tm-2.3)/.5);O[o]=[O[o][0]+(E[d][0]+7-O[o][0])*u,O[o][1]+(E[d][1]-14-O[o][1])*u]}}
 for(const id in E){if(!pr[id]&&id!=="m")E[id][1]+=(pass?7:-13)*k}
 const cornerChase=df?.cornerPath?{defender:df.corner,path:df.cornerPath}:!df&&autoTackle?.path&&(!tk||(tk.secondaryDefender===autoTackle.defender&&tk.t===autoTackle.time))?autoTackle:null;
@@ -396,7 +397,7 @@ if(cur.yd!=null&&line.toGoal>0&&line.toGoal<100&&line.toGoal%10===0){const numbe
 }
 groundLine([0,262],[360,262],"#facc15",2.4);c.restore();
 const seen=new Set(),pairs=[],eng={};let kk=0;for(let i=0;i<cur.ball.length;i++)if(cur.ball[i].t<=t)kk=i;const be=cur.ball[kk],car=(be.f&&t<be.f)?"":be.w;
-if(t>2.05){for(const d in pr){pairs.push([pr[d],d]);seen.add(pr[d]+"|"+d)}if(cur.bk&&t>2.3)for(const o in cur.bk){pairs.push([o,cur.bk[o]]);seen.add(o+"|"+cur.bk[o])}for(const o in O){if(o==="qb"||o===car)continue;for(const d in E){if(d!=="m"&&!seen.has(o+"|"+d)&&Math.hypot(O[o][0]-E[d][0],O[o][1]-E[d][1])<16){pairs.push([o,d]);seen.add(o+"|"+d)}}}}
+if(t>2.05){for(const d in pr){pairs.push([pr[d],d]);seen.add(pr[d]+"|"+d)}if(t>2.3)for(const [o,d] of Object.entries(effectiveBlocks())){pairs.push([o,d]);seen.add(o+"|"+d)}for(const o in O){if(o==="qb"||o===car)continue;for(const d in E){if(d!=="m"&&!seen.has(o+"|"+d)&&Math.hypot(O[o][0]-E[d][0],O[o][1]-E[d][1])<16){pairs.push([o,d]);seen.add(o+"|"+d)}}}}
 pairs.forEach(([o,d])=>{eng[o]=d;eng[d]=o});
 const fig0=(id,p,off)=>{const q=P(p[0],p[1],0);if(!q)return;const s=q.s*1.25,lm=/^(ol|d\d)/.test(id);let cr=1;if(lm)cr=eng[id]?.7:/^d\d/.test(id)?(t<2?.42:.42+.58*Math.min(1,(t-2)/.5)):(t<2?.6:.6+.4*Math.min(1,(t-2)/.4));
 const x=q.x+(eng[id]?Math.sin(t*38+id.length*2)*.9*s:0),y=q.y,H=17.5*s*cr,sw=(t>2&&!eng[id])?Math.sin(t*16+id.length*1.7)*1.2*s:0;
@@ -797,13 +798,21 @@ const situation=playSituation(play),{sample}=tendencySample(play,plays);
 const runs=sample.filter(item=>item.play.ans!=="P").length,prior=priorRunRate(situation);
 return(runs+prior*4)/(sample.length+4);
 }
+function formationAnalytics(play,plays){
+const shape=p=>Object.keys(S).map(id=>((p.st&&p.st[id])||S[id]).join(",")).join("|"),formation=shape(play),situation=playSituation(play),known=!!play.dd&&play.yd!=null;
+const same=plays.filter(candidate=>shape(candidate)===formation),matching=known?same.filter(candidate=>candidate.dd&&candidate.yd!=null&&playSituation(candidate).down===situation.down&&distanceBand(playSituation(candidate).distance)===distanceBand(situation.distance)&&fieldBand(playSituation(candidate).yd)===fieldBand(situation.yd)):[];
+const sample=matching.length?matching:same,scope=matching.length?"similar down, distance and field position":"all available situations";
+if(!sample.length)return"No recorded plays available for this formation.";
+const runs=sample.filter(candidate=>candidate.ans!=="P").length,rate=Math.round(runs/sample.length*100);
+return`Formation insight: ${formationForPlay(play)} — ${rate}% of ${sample.length} plays from this formation were runs (${scope}).`;
+}
 function tendencyText(play,plays){
-const {sample,level}=tendencySample(play,plays),run=Math.round(runTendency(play,plays)*100),runs=sample.filter(item=>item.play.ans!=="P"),keepers=runs.filter(item=>item.play.ball[item.play.ball.length-1].w==="qb").length,detail=selectionDetails[idx];
-if(!detail)return playMode==="real"?"Realplay: original film situation; selection is independent of the previous result.":"Creator test: selected directly, not by the tendency algorithm.";
+const insight=formationAnalytics(play,plays),{sample,level}=tendencySample(play,plays),run=Math.round(runTendency(play,plays)*100),runs=sample.filter(item=>item.play.ans!=="P"),keepers=runs.filter(item=>item.play.ball[item.play.ball.length-1].w==="qb").length,detail=selectionDetails[idx];
+if(!detail)return insight+"\n\n"+(playMode==="real"?"Realplay: original film situation; selection is independent of the previous result.":"Creator test: selected directly, not by the tendency algorithm.");
 const assumptions=(!play.dd||play.yd==null||sample.some(item=>!item.play.dd||item.play.yd==null))?" Missing situations use 1st & 10 and/or midfield.":"";
 const scope={"down and distance and field-position bands":"plays in similar situations","down and distance band":"plays with similar down and distance","down":"plays on the same down","all available plays":"available plays"}[level];
 const keeperDetail=play.ans!=="P"&&play.ball[play.ball.length-1].w==="qb"&&runs.length?` QB keepers: ${keepers}/${runs.length} sampled runs (not separately weighted).`:"";
-return`Tendency: ${run}% run / ${100-run}% pass estimated from ${sample.length} ${scope} and a baseline estimate.${assumptions}${keeperDetail} Draw chance: ${(detail.chance*100).toFixed(1)}%.`;
+return`${insight}\n\nTendency: ${run}% run / ${100-run}% pass estimated from ${sample.length} ${scope} and a baseline estimate.${assumptions}${keeperDetail} Draw chance: ${(detail.chance*100).toFixed(1)}%.`;
 }
 function playNote(play){
 let note=play.note||"";
@@ -892,14 +901,14 @@ document.getElementById("sc").textContent="Score 0";loadPlay();
 }
 function quitGame(){choice=null;phase="ready";replayView.hidden=true;document.body.classList.remove("replay");if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
-function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false,speed=holdLeverage?PASS_PURSUIT_SPEED:DEFENDER_SPEED,lateralThreshold=16,aggressive=false){
+function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false,speed=holdLeverage?PASS_PURSUIT_SPEED:DEFENDER_SPEED,lateralThreshold=16,aggressive=false,minGain=null){
 const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
 while(time<=END){
 const target=pos(id,time),targetTime=Math.max(time,possession);let lead=0;
 for(let i=0;i<4;i++){const projected=pos(id,targetTime+lead),distance=Math.hypot(projected[0]-x,projected[1]+2-y);lead=Math.min(1.5,distance/Math.max(1,speed))}
 const projected=pos(id,targetTime+lead),dx=projected[0]-x,dy=projected[1]+2-y,interceptDistance=Math.hypot(pos(id,time)[0]-x,pos(id,time)[1]+2-y);
 if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
-if(time>=possession&&time>=start+.12&&interceptDistance<=8)return{path,time};
+if(time>=possession&&time>=start+.12&&interceptDistance<=8&&(minGain===null||Math.round((target[1]-262)/7)>=minGain))return{path,time};
 if(time>=possession&&target[1]>y&&interceptDistance>8&&!aggressive)return{path,time:null};
 if(time===END)break;
 const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>lateralThreshold?0:aggressive?dy:Math.min(0,target[1]+2-y),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,speed*(next-time));
@@ -914,6 +923,7 @@ p[0]+=(b[0]-p[0])*.18*k;
 p[1]+=(pass?-2:7)*k+(pass?7:-13)*k;
 return p;
 }
+function effectiveBlocks(){return cur.ans==="M"?{...cur.bk,ol3:"l3"}:(cur.bk||{})}
 function pathPosition(path,tm){
 if(tm<=path[0][0])return path[0].slice(1);
 for(let i=1;i<path.length;i++)if(tm<=path[i][0]){const a=path[i-1],b=path[i],u=(tm-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]}
@@ -942,7 +952,7 @@ const receiver=pos(event.w,event.t);
 for(const defender of["c1","c2"]){if(Object.values(cur.bk||{}).includes(defender))continue;const corner=supportDefenderPos(defender,event.t);if(Math.hypot(corner[0]-receiver[0],corner[1]-receiver[1])>100)continue;const chase=cornerPursuit(event.w,defender,event.t,goalLine);if(chase&&chase.time<=event.f+.02)return chase}
 return null;
 }
-function secondaryDefenderTackle(id,possession,start,goalLine=null){
+function secondaryDefenderTackle(id,possession,start,goalLine=null,defenders=["l1","l2","l3","c1","c2","s1"]){
 let time=Math.max(possession,start),best=null;
 const attempted=new Set();
 while(time<=END){
@@ -950,8 +960,8 @@ if(best&&time>=best.time)return best;
 const target=pos(id,time);
 if(goalLine!==null&&target[1]>=goalLine)return best;
 const ahead=pos(id,Math.min(END,time+.02)),vx=ahead[0]-target[0],vy=ahead[1]-target[1],motion=Math.hypot(vx,vy);
-for(const defender of["l1","l2","l3","c1","c2","s1"]){
-if(!D[defender]||Object.values(cur.bk||{}).includes(defender))continue;
+for(const defender of defenders){
+if(!D[defender]||Object.values(effectiveBlocks()).includes(defender))continue;
 const p=supportDefenderPos(defender,time),dx=p[0]-target[0],dy=p[1]-target[1],distance=Math.hypot(dx,dy);
 if(cur.ans==="P"&&(defender==="c1"||defender==="c2")){
 if(distance<=100&&!attempted.has(defender)){attempted.add(defender);const chase=cornerPursuit(id,defender,time,goalLine);if(chase&&(!best||chase.time<best.time))best=chase}
@@ -975,6 +985,18 @@ if(!autoTackle||tk||df||time<autoTackle.time)return;
 const e=cur.ball[cur.ball.length-1];
 tk={id:e.w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:autoTackle.defender};
 }
+function outsideReadTackle(id,possession,start,origin,reaction,goalLine){
+const gain=reaction<=.7+1e-9?1:reaction<=.9+1e-9?3:null;
+if(gain===null)return pursuitPath(id,possession,start,origin,goalLine,false,190,16,true,6);
+const targetY=262+gain*7,begin=Math.max(possession,start+.12);
+for(let time=begin;time<=END;time=Math.min(END,time+.01)){
+const target=pos(id,time);
+if(goalLine!==null&&target[1]>=goalLine)return{path:[[start,...origin]],time:null};
+if(target[1]>=targetY){return{path:[[start,...origin],[time,target[0],target[1]+2]],time}}
+if(time===END)break;
+}
+return{path:[[start,...origin]],time:null};
+}
 function pick(a){
 if(choice!==null||phase!=="anim")return;
 const completedTackle=tk?.secondaryDefender&&t>=tk.t?tk:null;
@@ -986,7 +1008,8 @@ const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[
 if(corner||dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif],corner:corner?.defender,cornerPath:corner?.path};
 else{const start=Math.max(pursuitStart,e.t),chase=pursuitPath(id,catchTime,start,a0,goalLine,true);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}
 }else{
-const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),wing=id==="wb"||id==="rw",chase=wing?pursuitPath(id,possession,pursuitStart,a0,goalLine,false,Math.max(WING_PURSUIT_SPEED,runPursuitSpeed),8,true):pursuitPath(id,possession,pursuitStart,a0,goalLine,false,runPursuitSpeed,16,true);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
+const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),wing=id==="wb"||id==="rw",outside=dif===1&&(cur.ans==="L"||cur.ans==="R"),reaction=Math.max(0,rt-1.5),chase=outside?outsideReadTackle(id,possession,pursuitStart,a0,reaction,goalLine):wing?pursuitPath(id,possession,pursuitStart,a0,goalLine,false,Math.max(WING_PURSUIT_SPEED,runPursuitSpeed),8,true):pursuitPath(id,possession,pursuitStart,a0,goalLine,false,runPursuitSpeed,16,true);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time};
+if(outside)autoTackle=reaction>.9+1e-9?secondaryDefenderTackle(id,possession,Math.max(t,possession),goalLine,["c1","c2","s1"]):null;
 }
 }
 if(autoTackle&&!df&&(!tk||autoTackle.time<tk.t))tk={id:cur.ball[cur.ball.length-1].w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:autoTackle.defender};

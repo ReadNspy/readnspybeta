@@ -109,7 +109,7 @@ test("the post-play overhead renders the route trace and ball carrier path", () 
 
 test("tendency explanation uses the actual fallback and weighted draw", () => {
   const c = context(
-    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet,playMode='test';\n" +
+    "const S={qb:[180,232]}; const formationForPlay=()=> 'Test formation'; const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet,playMode='test';\n" +
     section("function playSituation", "function hint") +
     section("function realOrder", "function newGame")
   );
@@ -129,6 +129,19 @@ test("tendency explanation uses the actual fallback and weighted draw", () => {
   vm.runInContext("selectionDetails=[]", c);
   assert.match(vm.runInContext("tendencyText(playSet[0],playSet)", c), /Creator test: selected directly/);
   assert.equal(c.playSituation({ yd: null }).yd, 50);
+});
+
+test("formation analytics use matching situations and disclose formation-wide fallback", () => {
+  const c = context(
+    "const S={qb:[180,232]}; const formationForPlay=()=> 'Shotgun';\n" +
+    section("function playSituation", "function priorRunRate") +
+    section("function formationAnalytics", "function tendencyText")
+  );
+  const base = { dd: "1st & 10", yd: 50, ans: "R" };
+  const matching = [base, { ...base, ans: "P" }, { ...base, ans: "R" }];
+  const unrelated = { ...base, st: { qb: [180, 210] }, ans: "P" };
+  assert.match(c.formationAnalytics(base, [...matching, unrelated]), /67% of 3.*similar down/);
+  assert.match(c.formationAnalytics({ ...base, dd: "3rd & 2" }, matching), /67% of 3.*all available situations/);
 });
 
 test("GameSim advances down, distance, field position, and ends drives correctly", () => {
@@ -472,8 +485,8 @@ test("a correct run read tackles every recorded run that does not score", () => 
       section("function polyAt", "function snapBallVisual") +
       section("function snapTimingQuality", "function speedTxt") +
       section("function mDef", "function mPos") +
-      section("function pursuitPath", "function supportDefenderPos") +
-      section("function pick(", "opts.forEach(o=>"),
+      section("function pursuitPath", "function outsideReadTackle") +
+      section("function outsideReadTackle", "opts.forEach(o=>"),
     {
       setBtns() {},
       msg: {},
@@ -494,6 +507,32 @@ test("a correct run read tackles every recorded run that does not score", () => 
   }
 });
 
+test("medium outside runs follow the requested reaction and gain windows", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nconst clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let cur,choice=null,phase='anim',t,pt,rt,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0;\n" +
+      "const key=()=>cur.ans+':'+(({qb:'Q',rb:'B'})[cur.ball[cur.ball.length-1].w]||'W');\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function snapTimingQuality", "function speedTxt") +
+      section("function mDef", "function mPos") +
+      section("function pursuitPath", "opts.forEach(o=>"),
+    { setBtns() {}, msg: {}, document: { getElementById: () => ({}) } }
+  );
+  const runs = vm.runInContext("PL.filter(play=>play.ans==='L'||play.ans==='R')", c);
+  for (const play of runs) for (const reaction of [0.6, 0.7, 0.71, 0.9, 0.91, 1.2]) {
+    c.play = { ...play, yd: 75 };
+    c.reaction = reaction;
+    vm.runInContext("cur=play;choice=null;tk=null;df=null;pursuit=null;autoTackle=null;rt=1.5+reaction;t=2+reaction", c);
+    c.pick(vm.runInContext("key()", c));
+    const tackle = vm.runInContext("tk", c);
+    assert.ok(tackle, `film ${play.n}, reaction ${reaction}`);
+    const gain = Math.round((c.pos(tackle.id, tackle.t)[1] - 262) / 7);
+    if (reaction <= .7) assert.ok(gain < 2, `film ${play.n}, ${reaction}s: ${gain} yards`);
+    else if (reaction <= .9) assert.ok(gain >= 2 && gain <= 5, `film ${play.n}, ${reaction}s: ${gain} yards`);
+    else if (!tackle.secondaryDefender) assert.ok(gain > 5, `film ${play.n}, ${reaction}s: ${gain} yards`);
+  }
+});
+
 test("a tackle only registers within a reasonable contact distance", () => {
   const c = context(
     "const END=5.4, DEFENDER_SPEED=0;\n" +
@@ -502,6 +541,22 @@ test("a tackle only registers within a reasonable contact distance", () => {
   );
   assert.ok(Math.abs(c.pursuitPath("rb", 2, 2, [108, 102]).time - 2.12) < 1e-8);
   assert.equal(c.pursuitPath("rb", 2, 2, [109, 102]).time, null);
+});
+
+test("the center climbs to block the other linebacker on middle runs", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+    "\nlet cur={ans:'M',tr:{},ball:[{w:'rb',t:0}],bk:{}},tk=null,df=null,pursuit=null,autoTackle=null;\n" +
+    "function pos(id){return S[id]} function ballPos(){return S.rb} function mDef(){return D.m} function mPos(){return D.m} function pathPosition(){return [0,0]} function clamp(n,a,b){return Math.max(a,Math.min(b,n))}\n" +
+    section("function playerPositions", "function fp()") +
+    section("function effectiveBlocks", "function pathPosition")
+  );
+  const pre = c.playerPositions(2), block = c.playerPositions(2.8);
+  assert.ok(block.O.ol3[1] > pre.O.ol3[1]);
+  assert.ok(Math.hypot(block.O.ol3[0] - block.E.l3[0], block.O.ol3[1] - block.E.l3[1]) <= 15);
+  assert.equal(vm.runInContext("effectiveBlocks().ol3", c), "l3");
+  vm.runInContext("cur.ans='R'", c);
+  assert.equal(vm.runInContext("effectiveBlocks().ol3", c), undefined);
 });
 
 test("a cornerback can only make a secondary tackle when ahead and in the carrier's path", () => {
