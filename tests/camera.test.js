@@ -26,25 +26,36 @@ function setup(play) {
 test("handoffs do not reveal the carrier before the tackle", () => {
   const c = setup({ ans: "R", ball: [{ w: "qb" }, { w: "rb", t: 2.4, f: 2.7 }] });
   c.tk = { id: "rb", t: 4 };
-  assert.equal(c.cameraView(2.6, [220, 286]).x, 165);
+  assert.equal(c.cameraView(2.6, [220, 286]).angle, 0);
 });
 
 test("pass tracking begins on the throw and follows the receiver", () => {
   const c = setup({ ans: "P", ball: [{ w: "qb" }, { w: "wr", t: 2.5, f: 3.2 }] });
-  assert.equal(c.cameraView(2.49, [165, 286]).x, 165);
-  assert.equal(c.cameraView(2.8, [165, 286]).x, 240);
-  assert.equal(c.cameraView(3.3, [165, 286]).x, 260);
+  assert.equal(c.cameraView(2.49, [165, 286]).angle, 0);
+  assert.ok(c.cameraView(2.8, [165, 286]).angle > 0);
+  assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
   c.df = { near: true };
-  assert.equal(c.cameraView(3.3, [165, 286]).x, 165);
+  assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
+  assert.equal(c.cameraView(3.56, [165, 286]).angle, 0);
 });
 
-test("tackle target remains centered and in front even on a late read", () => {
+test("turning toward the tackle never teleports the camera", () => {
   const c = setup({ ans: "R", ball: [{ w: "qb" }] });
   c.tk = { id: "qb", t: 4 };
-  for (const readTime of [2, 4, 4.2]) {
-    c.pt = readTime;
-    const view = c.cameraView(4, [165, 286]);
-    assert.equal(view.x, 260);
-    assert.equal(view.y, 349);
+  for (const time of [2, 3.5, 3.75, 4]) {
+    const view = c.cameraView(time, [200, 320]);
+    assert.equal(view.x, 200);
+    assert.equal(view.y, 336);
   }
+  assert.ok(c.cameraView(4, [200, 320]).angle > 0);
+  assert.ok(c.cameraView(3.50001, [200, 320]).angle < .001);
+});
+
+test("the linebacker does not move sideways to reveal a handoff", () => {
+  const movement = source.match(/function mDef\(tm\)\{[^\n]+\}/);
+  if (!movement) throw new Error("mDef not found");
+  const c = vm.createContext({ D: { m: [165, 286] }, cur: { ans: "R" } });
+  vm.runInContext(movement[0], c);
+  assert.equal(c.mDef(2.2)[0], 165);
+  assert.equal(c.mDef(3)[0], 165);
 });

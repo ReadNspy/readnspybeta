@@ -19,7 +19,7 @@ test("the situation shows the original film number, including saved copies of pl
   const elements = { pn: {}, situation: {} };
   const c = context(
     section("const S=", "const FORMATIONS=") +
-    "\nlet cur,playSet,order=[0],idx=0,choice,tk,df,t,phase,rt; const res={},quitBtn={},msg={};\n" +
+    "\nlet cur,playSet,order=[0],idx=0,choice,tk,df,t,phase,rt,playMode='real'; const res={},quitBtn={},msg={};\n" +
     section("function loadPlay()", "function menu4()"),
     {
       document: { body: { classList: { remove() {} } }, getElementById: id => elements[id] },
@@ -65,18 +65,19 @@ test("carriers move at a consistent speed after possession without a jump", () =
 
 test("tendency explanation uses the actual fallback and weighted draw", () => {
   const c = context(
-    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet;\n" +
+    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); const GAME_LENGTH=15; let idx=0,selectionDetails=[],playSet,playMode='test';\n" +
     section("function playSituation", "function hint") +
-    section("function shuf", "function newGame")
+    section("function realOrder", "function newGame")
   );
   vm.runInContext(`playSet=[
     {dd:"1st & 10",yd:50,ans:"P",ball:[{w:"wr"}]},
     {dd:"1st & 10",yd:49,ans:"M",ball:[{w:"qb"}]},
     {dd:"2nd & 2",yd:3,ans:"M",ball:[{w:"rb"}]}
   ];`, c);
-  const order = c.shuf();
+  const order = vm.runInContext("realOrder(playSet)", c);
   assert.equal(order.length, 15);
   assert.equal(new Set(order.slice(0, 3)).size, 3);
+  vm.runInContext("selectionDetails=[{chance:.2}]", c);
   const text = vm.runInContext("tendencyText(playSet[1],playSet)", c);
   assert.match(text, /3 available plays and a baseline estimate/);
   assert.match(text, /QB keepers: 1\/2 sampled runs \(not separately weighted\)/);
@@ -84,6 +85,41 @@ test("tendency explanation uses the actual fallback and weighted draw", () => {
   vm.runInContext("selectionDetails=[]", c);
   assert.match(vm.runInContext("tendencyText(playSet[0],playSet)", c), /Creator test: selected directly/);
   assert.equal(c.playSituation({ yd: null }).yd, 50);
+});
+
+test("GameSim advances down, distance, field position, and ends drives correctly", () => {
+  const c = context(section("function driveDown", "function selectDrivePlay"));
+  const initial = { down: 1, distance: 10, yd: 75 };
+  const second = c.nextDriveState(initial, 4, false);
+  assert.deepEqual({ ...second }, { down: 2, distance: 6, yd: 71 });
+  assert.deepEqual({ ...c.nextDriveState(second, -3, false) }, { down: 3, distance: 9, yd: 74 });
+  assert.deepEqual({ ...c.nextDriveState(second, 7, false) }, { down: 1, distance: 10, yd: 64 });
+  assert.deepEqual({ ...c.nextDriveState({ down: 2, distance: 3, yd: 5 }, 3, false) },
+    { down: 1, distance: 2, yd: 2 });
+  assert.match(c.nextDriveState({ down: 3, distance: 5, yd: 24 }, 1, false).end, /40-yard field goal/);
+  assert.match(c.nextDriveState({ down: 3, distance: 5, yd: 25 }, 1, false).end, /punts/);
+  assert.deepEqual({ ...c.nextDriveState({ down: 3, distance: 3, yd: 50 }, 1, false) },
+    { down: 4, distance: 2, yd: 49 });
+  assert.match(c.nextDriveState({ down: 4, distance: 2, yd: 49 }, 1, false).end, /Turnover on downs/);
+  assert.match(c.nextDriveState({ down: 2, distance: 3, yd: 5 }, 5, false).end, /Touchdown/);
+  assert.match(c.nextDriveState(initial, 20, true).end, /Interception/);
+  assert.match(c.nextDriveState(initial, -25, false).end, /Safety/);
+});
+
+test("GameSim selects from the actual situation's matching film sample", () => {
+  const c = context(
+    "const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)); let playSet,order=[],selectionDetails=[];\n" +
+    section("function playSituation", "function hint") +
+    section("function driveDown", "function newGame")
+  );
+  vm.runInContext(`playSet=[
+    {dd:"2nd & 6",yd:71,ans:"M",ball:[{w:"rb"}]},
+    {dd:"2nd & 6",yd:70,ans:"P",ball:[{w:"wr"}]},
+    {dd:"2nd & 5",yd:69,ans:"M",ball:[{w:"qb"}]},
+    {dd:"1st & 10",yd:70,ans:"P",ball:[{w:"wr"}]}
+  ]; selectDrivePlay({down:2,distance:6,yd:71});`, c);
+  assert.ok(vm.runInContext("order[0] < 3", c));
+  assert.ok(vm.runInContext("selectionDetails[0].chance > 0 && selectionDetails[0].chance <= 1", c));
 });
 
 test("custom analysis removes old generated player lists but keeps coach notes", () => {
