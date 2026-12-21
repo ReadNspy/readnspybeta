@@ -530,7 +530,33 @@ test("medium outside runs follow the requested reaction and gain windows", () =>
     if (reaction <= .7) assert.ok(gain < 2, `film ${play.n}, ${reaction}s: ${gain} yards`);
     else if (reaction <= .9) assert.ok(gain >= 2 && gain <= 5, `film ${play.n}, ${reaction}s: ${gain} yards`);
     else if (!tackle.secondaryDefender) assert.ok(gain > 5, `film ${play.n}, ${reaction}s: ${gain} yards`);
+    const path = vm.runInContext("pursuit", c);
+    for (let i = 1; i < path.length; i++) {
+      const [time, x, y] = path[i], [before, px, py] = path[i - 1];
+      if (reaction > .9) {
+        assert.ok(Math.hypot(x - px, y - py) <= 110 * (time - before) + 1e-8,
+          `film ${play.n}, ${reaction}s: late pursuit is too fast`);
+      } else {
+        assert.ok(y <= py + 1e-8, `film ${play.n}, ${reaction}s: linebacker moved backward`);
+      }
+    }
+    if (reaction <= .9) {
+      const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
+      assert.ok(Math.hypot(x - target[0], y - target[1]) <= 8 + 1e-8,
+        `film ${play.n}, ${reaction}s: missed contact`);
+    }
   }
+});
+
+test("late outside pursuit holds space instead of running past the carrier", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),
+    { pos: () => [180, 280] }
+  );
+  const chase = c.pursuitPath("rb", 2, 2, [165, 280], null, false, 110, 16, true, 6);
+  assert.equal(chase.time, null);
+  assert.ok(chase.path.every(([, x, y]) => Math.hypot(x - 180, y - 282) >= 10 - 1e-8));
+  assert.ok(chase.path.at(-1)[1] < 180, "the linebacker stays behind the runner");
 });
 
 test("a tackle only registers within a reasonable contact distance", () => {

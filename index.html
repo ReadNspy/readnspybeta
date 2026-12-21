@@ -905,13 +905,13 @@ function pursuitPath(id,possession,start,origin,goalLine=null,holdLeverage=false
 const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
 while(time<=END){
 const target=pos(id,time),targetTime=Math.max(time,possession);let lead=0;
-for(let i=0;i<4;i++){const projected=pos(id,targetTime+lead),distance=Math.hypot(projected[0]-x,projected[1]+2-y);lead=Math.min(1.5,distance/Math.max(1,speed))}
+for(let i=0;i<4;i++){const projected=pos(id,targetTime+lead),distance=Math.hypot(projected[0]-x,projected[1]+2-y);lead=Math.min(minGain===null?1.5:.4,distance/Math.max(1,speed))}
 const projected=pos(id,targetTime+lead),dx=projected[0]-x,dy=projected[1]+2-y,interceptDistance=Math.hypot(pos(id,time)[0]-x,pos(id,time)[1]+2-y);
 if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
 if(time>=possession&&time>=start+.12&&interceptDistance<=8&&(minGain===null||Math.round((target[1]-262)/7)>=minGain))return{path,time};
 if(time>=possession&&target[1]>y&&interceptDistance>8&&!aggressive)return{path,time:null};
 if(time===END)break;
-const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>lateralThreshold?0:aggressive?dy:Math.min(0,target[1]+2-y),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,speed*(next-time));
+const next=Math.min(END,time+.02),forwardDy=holdLeverage&&Math.abs(dx)>lateralThreshold?0:aggressive?dy:Math.min(0,target[1]+2-y),forwardDistance=Math.hypot(dx,forwardDy),waiting=minGain!==null&&time>=possession&&Math.round((target[1]-262)/7)<minGain,step=Math.min(forwardDistance,speed*(next-time),waiting?Math.max(0,interceptDistance-10):Infinity);
 if(forwardDistance){x+=dx/forwardDistance*step;y+=forwardDy/forwardDistance*step}
 time=next;path.push([time,x,y]);
 }
@@ -987,12 +987,16 @@ tk={id:e.w,t:autoTackle.time,pass:cur.ans==="P"?1:undefined,secondaryDefender:au
 }
 function outsideReadTackle(id,possession,start,origin,reaction,goalLine){
 const gain=reaction<=.7+1e-9?1:reaction<=.9+1e-9?3:null;
-if(gain===null)return pursuitPath(id,possession,start,origin,goalLine,false,190,16,true,6);
+if(gain===null)return pursuitPath(id,possession,start,origin,goalLine,false,110,16,true,6);
 const targetY=262+gain*7,begin=Math.max(possession,start+.12);
 for(let time=begin;time<=END;time=Math.min(END,time+.01)){
 const target=pos(id,time);
 if(goalLine!==null&&target[1]>=goalLine)return{path:[[start,...origin]],time:null};
-if(target[1]>=targetY){return{path:[[start,...origin],[time,target[0],target[1]+2]],time}}
+if(target[1]>=targetY){
+const dx=target[0]-origin[0],dy=target[1]+2-origin[1],distance=Math.hypot(dx,dy),scale=distance?Math.max(0,(distance-6)/distance):0;
+const y=Math.max(target[1]-4,Math.min(origin[1],origin[1]+dy*scale)),room=Math.sqrt(Math.max(0,36-(y-target[1]-2)**2));
+return{path:[[start,...origin],[time,origin[0]+Math.sign(dx)*Math.max(0,Math.abs(dx)-room),y]],time};
+}
 if(time===END)break;
 }
 return{path:[[start,...origin]],time:null};
