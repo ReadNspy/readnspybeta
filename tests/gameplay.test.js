@@ -155,8 +155,8 @@ test("new custom plays store coach notes without generated player lists", () => 
 
 test("pass tackles require a reachable receiver, and escapes remain valid reads", () => {
   const c = context(
-    "const END=5.4, DEFENDER_SPEED=80, TACKLE_REACH=12; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
-    section("function reachablePassTackle", "opts.forEach(o=>") +
+    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=3,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=1,score=0; const cur={ans:'P',ball:[{w:'qb',t:0},{w:'wr',t:2.5,f:3.2}]};\n" +
+    section("function pursuitPath", "opts.forEach(o=>") +
     section("function outcome()", "function draw()"),
     {
       target: [300, 300],
@@ -183,8 +183,8 @@ test("pass tackles require a reachable receiver, and escapes remain valid reads"
 
 test("a run cannot be tackled before the handoff is complete", () => {
   const c = context(
-    "const END=5.4, DEFENDER_SPEED=80, TACKLE_REACH=12; let choice=null,phase='anim',t=2,pt=2,rt=1.5,rs=0,tk=null,df=null,dif=0,score=0; const cur={ans:'M',ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.7}]};\n" +
-    section("function reachablePassTackle", "opts.forEach(o=>"),
+    "const END=5.4, DEFENDER_SPEED=80; let choice=null,phase='anim',t=2,pt=2,rt=1.5,rs=0,tk=null,df=null,pursuit=null,dif=0,score=0; const cur={ans:'M',ball:[{w:'qb',t:0},{w:'rb',t:2.4,f:2.7}]};\n" +
+    section("function pursuitPath", "opts.forEach(o=>"),
     {
       pos: () => [165, 300],
       mDef: () => [165, 286],
@@ -197,4 +197,42 @@ test("a run cannot be tackled before the handoff is complete", () => {
   );
   c.pick("M:B");
   assert.ok(vm.runInContext("tk.t >= cur.ball[1].f", c));
+});
+
+test("pursuit follows the current carrier instead of running backward toward a future spot", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),
+    { pos: (_, time) => [230, 240 + 70 * (time - 2)] }
+  );
+  const chase = c.pursuitPath("rb", 2.5, 2, [165, 280]);
+  assert.ok(chase.path[1][2] < chase.path[0][2], "the linebacker initially moves into the backfield");
+  for (let i = 1; i < chase.path.length; i++) {
+    const [time, x, y] = chase.path[i], [previousTime, px, py] = chase.path[i - 1];
+    assert.ok(Math.hypot(x - px, y - py) <= 80 * (time - previousTime) + 1e-8);
+    if (c.pos("rb", previousTime)[1] + 2 < py) assert.ok(y <= py + 1e-8);
+  }
+  if (chase.time !== null) {
+    const [, x, y] = chase.path.at(-1), target = c.pos("rb", chase.time);
+    assert.ok(chase.time >= 2.5);
+    assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 3);
+  }
+});
+
+test("pursuit ends at the goal line rather than chasing beyond a touchdown", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),
+    { pos: (_, time) => [300, 260 + 40 * (time - 2)] }
+  );
+  const chase = c.pursuitPath("rb", 2, 2, [165, 280], 281);
+  assert.equal(chase.time, null);
+  assert.ok(chase.path.at(-1)[0] < 2.6);
+});
+
+test("a touchdown gain stops at the goal line", () => {
+  const c = context(
+    "const END=5.4; let tk=null,df=null; const cur={yd:3,ball:[{w:'qb'}]};\n" +
+    section("function yds()", "function sit()"),
+    { pos: () => [165, 332] }
+  );
+  assert.equal(c.yds(), 3);
 });

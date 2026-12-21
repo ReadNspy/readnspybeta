@@ -260,7 +260,7 @@ try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const res=document.getElementById("res"),msg=document.getElementById("msg");
 const opts=[...document.querySelectorAll(".opt")],tb=document.getElementById("tb"),tl=document.getElementById("tl"),quitBtn=document.getElementById("quit-game");
-let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pt=2,rt=0,dif=1,rs=0;
+let order,idx,score,cur,playSet=PL,phase="ready",t=0,choice=null,lastTs=0,tk=null,df=null,pursuit=null,pt=2,rt=0,dif=1,rs=0;
 let selectionDetails=[];
 let playMode="real",selectedMode="real",drive=null;
 let menuPlayIndex=0,menuTime=0,menuFrameRendered=false;
@@ -318,7 +318,7 @@ const c=ctx,F=95,H0=230,EY=15,W=1080;c.setTransform(2,0,0,2,0,0);
 const k=t>2?Math.min(1,(t-2)/.5):0,pass=cur.ans==="P"&&!cur.pa,b=ballPos(t),O={},E={};
 for(const id in S){const p=pos(id,t).slice();if(/^(ol|te)/.test(id)&&!cur.tr[id]){p[1]+=pass?-7*k:8*k;if(!pass){const A=cur.ans;p[0]+=(A==="R"?10:A==="L"?-10:A==="M"?(id==="ol1"||id==="ol2"||id==="te"?-6:id==="ol4"||id==="ol5"?6:0):0)*k}}O[id]=p}
 const pr={d1:"ol1",d2:"ol2",d3:"ol4",d4:"ol5"};
-for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m")p=(tk||df)?mPos(t):mDef(t);if(pr[id]&&t>2){const o=O[pr[id]],u=Math.min(1,(t-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&t>2.3&&!pr[id]&&id!=="m")for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(t-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
+for(const id in D){let p=D[id].slice();p[0]+=(b[0]-p[0])*.18*k;p[1]+=(pass?-2:7)*k;if(id==="m")p=(pursuit||tk||df)?mPos(t):mDef(t);if(pr[id]&&t>2){const o=O[pr[id]],u=Math.min(1,(t-2)/.3);p=[p[0]+(o[0]+(D[id][0]-S[pr[id]][0])*.3-p[0])*u,p[1]+(o[1]+15-p[1])*u]}if(cur.bk&&t>2.3&&!pr[id]&&id!=="m")for(const o in cur.bk)if(cur.bk[o]===id){const q=O[o],u=Math.min(1,(t-2.3)/.5);p=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]+15-p[1])*u]}E[id]=p}
 if(cur.bk&&t>2.3)for(const o in cur.bk){const d=cur.bk[o];if(pr[d]){const u=Math.min(1,(t-2.3)/.5);O[o]=[O[o][0]+(E[d][0]+7-O[o][0])*u,O[o][1]+(E[d][1]-14-O[o][1])*u]}}
 for(const id in E){if(!pr[id]&&id!=="m")E[id][1]+=(pass?7:-13)*k}
 const camera=cameraView(t,E.m),cx=camera.x,cy=camera.y,cos=Math.cos(camera.angle),sin=Math.sin(camera.angle),P=(x,y,z)=>{const dx=x-cx,dy=cy-y,d=dy*cos+dx*sin;if(d<5)return null;const s=F/d;return{x:W/2+(dx*cos-dy*sin)*s*1.65,y:H0+(EY-z)*s,s}},gy=w=>H0+EY*F/Math.max(5,cy-w);
@@ -378,7 +378,7 @@ c.fillStyle="rgba(0,0,0,.55)";c.fillRect(x0-3,5,w+6,14);c.fillStyle=(TL-u)<1?"#e
 c.fillStyle="#fff";c.fillRect(x0+w*(1-1.5/TL)-.5,4,1,16);c.font="bold 7px sans-serif";c.textAlign="center";c.fillText("SNAP",x0+w*(1-1.5/TL),29);
 if(choice!==null&&choice!=="X"){c.fillStyle="#facc15";c.beginPath();c.moveTo(mx,21);c.lineTo(mx-4,28);c.lineTo(mx+4,28);c.fill();c.fillText("YOU",mx,37)}c.textAlign="start";
 if(choice!==null&&(tk?t>tk.t+.2:df?t>df.e.f+.2:t>=END-.3)){const g=yds(),r=choice==="X"?"NO READ":rs<1.5?(1.5-rs).toFixed(1)+"s BEFORE SNAP":(rs-1.5).toFixed(1)+"s AFTER SNAP",s1="REACTION "+r+"  |  "+(g>=0?"+":"")+g+" YDS";c.save();c.textAlign="center";c.font="bold 14px sans-serif";c.lineWidth=4;c.strokeStyle="#000";c.fillStyle="#fff";c.strokeText(s1,W/2,195);c.fillText(s1,W/2,195);c.restore()}}
-if(tk&&t>tk.t)fx(tk.pass?"TACKLE!":gainY()<0?"TFL! "+gainY()+" YDS":gainY()<=2?"STUFFED!":"TACKLE! +"+gainY()+" YDS",[0,0]);if(df&&df.near&&t>df.e.f)fx(df.pick?"INTERCEPTION!":"PBU!",[0,0]);if(!tk&&!df&&t>=END-.3)fx(cur.ans==="P"?"COMPLETE!":"+"+Math.round((pos(cur.ball[cur.ball.length-1].w,END)[1]-262)/7)+" YDS",[0,0]);
+if(tk&&t>tk.t)fx(tk.pass?"TACKLE!":gainY()<0?"TFL! "+gainY()+" YDS":gainY()<=2?"STUFFED!":"TACKLE! +"+gainY()+" YDS",[0,0]);if(df&&df.near&&t>df.e.f)fx(df.pick?"INTERCEPTION!":"PBU!",[0,0]);if(!tk&&!df&&t>=END-.3)fx(cur.yd!=null&&yds()>=cur.yd?"TOUCHDOWN!":cur.ans==="P"?"COMPLETE!":(yds()>=0?"+":"")+yds()+" YDS",[0,0]);
 }
 function snapTimingQuality(reaction){return clamp(1-Math.max(0,Math.abs(reaction-1.5)-.6)/1.8,0,1)}
 function speedTxt(){if(choice==="X")return"";const difference=Math.abs(rs-1.5);return difference<=.6?"Great timing — within 0.6s of the snap. ":`Read ${difference.toFixed(1)}s from the snap. `}
@@ -386,9 +386,10 @@ function gainY(){return Math.round((pos(tk.id,tk.t)[1]-262)/7)}
 function fx(s,p){ctx.save();ctx.font="900 30px sans-serif";ctx.textAlign="center";ctx.lineWidth=6;ctx.lineJoin="round";ctx.strokeStyle="#000";ctx.fillStyle="#facc15";ctx.strokeText(s,540,150);ctx.fillText(s,540,150);ctx.restore()}
 function mDef(tm){const kk=tm>2?Math.min(1,(tm-2)/.5):0;return[D.m[0],D.m[1]+((cur.ans==="P"&&!cur.pa)?5:-6)*kk]}
 function mPos(tm){if(tm<pt)return mDef(tm);const a=mDef(pt);
+if(pursuit){if(tm<=pursuit[0][0])return a;for(let i=1;i<pursuit.length;i++){const before=pursuit[i-1],after=pursuit[i];if(tm<=after[0]){const u=(tm-before[0])/(after[0]-before[0]);return[before[1]+(after[1]-before[1])*u,before[2]+(after[2]-before[2])*u]}}return pursuit[pursuit.length-1].slice(1)}
 if(tk){const g=pos(tk.id,tk.t),u=tm>=tk.t?1:clamp((tm-pt)/Math.max(.001,tk.t-pt),0,1);return[a[0]+(g[0]-a[0])*u,a[1]+(g[1]+2-a[1])*u]}
 if(df){const u=clamp((tm-pt)/Math.max(.001,df.e.f-pt),0,1);return[a[0]+(df.tx-8-a[0])*u,a[1]+(df.ty-a[1])*u]}return a}
-function outcome(){if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.pass?"You came up and made the tackle after the catch. ":gainY()<0?"You blew it up for a loss. ":gainY()<=2?"You stuffed it at the line. ":"You made the tackle after "+gainY()+" yards. ";if(!df)return cur.ans==="P"?"You read pass, but the receiver was out of reach. ":"You read the run, but the carrier escaped. ";return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
+function outcome(){if(choice==="X")return"Time ran out. ";if(choice!==key())return"";if(tk)return tk.pass?"You came up and made the tackle after the catch. ":gainY()<0?"You blew it up for a loss. ":gainY()<=2?"You stuffed it at the line. ":"You made the tackle after "+gainY()+" yards. ";if(!df){if(cur.yd!=null&&yds()>=cur.yd)return"The offense reached the end zone. ";return cur.ans==="P"?"You read pass, but the receiver was out of reach. ":"You read the run, but the carrier escaped. "}return df.pick?"You read it early and jumped the route. Interception! ":"You got there late and broke it up. PBU. "}
 function draw(){
 ctx.setTransform(2,0,0,2,0,0);
 for(let y=0;y<480;y+=40){ctx.fillStyle=(y/40)%2?"#2b7a3b":"#2f8341";ctx.fillRect(0,y,360,40)}
@@ -695,7 +696,7 @@ document.body.classList.remove("menu","creator","editing-play");loadPlay();
 const key=()=>cur.ans==="P"?"P":cur.ans+":"+(({qb:"Q",rb:"B"})[cur.ball[cur.ball.length-1].w]||"W");
 const lab=k=>k==="P"?"Pass":"Run "+({L:"left",R:"right",M:"up the middle"})[k[0]]+" ("+(cur.custom?cur.carrierName:({Q:"QB",B:"RB",W:"Wing"})[k[2]])+")";
 function opts4(){const k=key(),t0=k==="P"?"":k[0],c0=k==="P"?"":k[2];const ks=["L","M","R"].map(d=>d+":"+(d===t0?c0:d==="M"?"B":(Math.random()<.5?"Q":"B")));ks.push("P");opts.forEach((o,i)=>{o.dataset.a=ks[i];o.querySelector(".pk").textContent=lab(ks[i])})}
-function yds(){const w=cur.ball[cur.ball.length-1].w;if(tk)return Math.round((pos(tk.id,tk.t)[1]-262)/7);if(df)return 0;return Math.round((pos(w,END)[1]-262)/7)}
+function yds(){const w=cur.ball[cur.ball.length-1].w,gain=tk?Math.round((pos(tk.id,tk.t)[1]-262)/7):df?0:Math.round((pos(w,END)[1]-262)/7);return cur.yd!=null?Math.min(gain,cur.yd):gain}
 function sit(){const m=/(\d)\w+ & (\d+)/.exec(cur.dd||"");if(!m)return"";if(df?.pick)return" Interception.";const dn=+m[1],need=+m[2],g=yds();if(cur.yd!=null&&g>=cur.yd)return" Touchdown.";if(g>=need)return" First down.";if(dn===3)return" Short of the sticks. 4th down.";if(dn===4)return" Stopped on 4th down. Turnover on downs.";return" Short of the sticks."}
 function playSituation(play){const match=/(\d)\w+\s*&\s*(\d+)/i.exec(play.dd||"");return{down:match?Number(match[1]):1,distance:match?Number(match[2]):10,yd:play.yd!=null&&Number.isFinite(Number(play.yd))?Number(play.yd):50}}
 function distanceBand(distance){return distance<=3?"short":distance<=7?"medium":"long"}
@@ -736,7 +737,7 @@ return[play.formationName?"Formation: "+play.formationName+".":"",note.trim()].f
 }
 function hint(){const d=cur.dd||"",y=cur.yd;if(y==null)return"";if(y<=5)return" Goal line: they like QB keepers off play action.";if(/4th/.test(d))return" 4th down: expect something simple.";if(/& [123]$/.test(d))return" Short yardage: expect a run.";if(/& (7|8|9|1\d)$/.test(d))return" Long yardage: watch for the pass.";return""}
 function go(){res.hidden=true;phase="anim";rt=0;setBtns(true);msg.textContent="Lock in your read before time runs out. Watch the backfield after the snap."}
-function loadPlay(){document.body.classList.remove("game-over");const source=playSet[order[idx]];cur=playMode==="sim"?{...source,dd:driveDown(drive),yd:drive.yd}:source;choice=null;tk=null;df=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const filmNumber=cur.n??PUBLISHED_PLAYS.find(play=>play.id===cur.id)?.n;document.getElementById("pn").textContent=playMode==="sim"?"Drive · Play "+(idx+1):"Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[filmNumber!=null?"Film play #"+filmNumber:"",cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
+function loadPlay(){document.body.classList.remove("game-over");const source=playSet[order[idx]];cur=playMode==="sim"?{...source,dd:driveDown(drive),yd:drive.yd}:source;choice=null;tk=null;df=null;pursuit=null;opts4();t=0;phase="anim";rt=0;res.hidden=true;quitBtn.hidden=false;setBtns(true);const filmNumber=cur.n??PUBLISHED_PLAYS.find(play=>play.id===cur.id)?.n;document.getElementById("pn").textContent=playMode==="sim"?"Drive · Play "+(idx+1):"Play "+(idx+1)+" of "+order.length;document.getElementById("situation").textContent=[filmNumber!=null?"Film play #"+filmNumber:"",cur.dd||"Down & distance unavailable",cur.yd!=null?cur.yd+" yards to goal":"",cur.weather].filter(Boolean).join(" · ");msg.textContent="You have 3 seconds. Read the motion, then react to the backfield after the snap."}
 function menu4(){
 res.hidden=false;res.className="mode-screen";res.innerHTML=`<h2>Choose your game</h2><div class="mode-choices"><button type="button" data-mode="real"><strong>Realplay</strong><span>Real film plays in their original situations. Each play stands alone.</span></button><button type="button" data-mode="sim"><strong>GameSim</strong><span>Play a drive. Results set the next down and tendency-based call.</span></button></div><h3>Difficulty</h3><p>Choose how forgiving your timing is.</p><div class="row"><button type="button" data-difficulty="0">Low</button><button type="button" data-difficulty="1">Medium</button><button type="button" data-difficulty="2">Hard</button></div>`;
 const buttons=[...res.querySelectorAll("[data-mode]")],update=()=>buttons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.mode===selectedMode)));
@@ -798,18 +799,23 @@ document.getElementById("sc").textContent="Score 0";loadPlay();
 }
 function quitGame(){choice=null;phase="ready";if(creatorReturn)restoreCreator();else menu1()}
 quitBtn.onclick=quitGame;
-function reachablePassTackle(id,catchTime,start,origin){
-for(let time=Math.max(catchTime,start+.12);time<=END+.001;time=Math.min(END,time+.02)){
-const target=pos(id,time);
-if(Math.hypot(target[0]-origin[0],target[1]+2-origin[1])<=DEFENDER_SPEED*(time-start))return time;
+function pursuitPath(id,possession,start,origin,goalLine=null){
+const path=[[start,...origin]];let x=origin[0],y=origin[1],time=start;
+while(time<=END){
+const target=pos(id,time),dx=target[0]-x,dy=target[1]+2-y,distance=Math.hypot(dx,dy);
+if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
+if(time>=possession&&time>=start+.12&&distance<=3)return{path,time};
 if(time===END)break;
+const next=Math.min(END,time+.02),step=Math.min(distance,DEFENDER_SPEED*(next-time));
+if(distance){x+=dx/distance*step;y+=dy/distance*step}
+time=next;path.push([time,x,y]);
 }
-return null;
+return{path,time:null};
 }
-function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
+function pick(a){if(choice!==null||phase!=="anim")return;choice=a;pt=Math.max(t,2);rs=rt;tk=null;df=null;pursuit=null;if(a===key()){{const e=cur.ball[cur.ball.length-1],id=e.w,a0=mDef(pt),quality=snapTimingQuality(rt);
 const pursuitStart=pt+[0,.08,.2][dif]+(1-quality)*[.15,.35,.55][dif];
-if(a==="P"){const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else{const time=reachablePassTackle(id,catchTime,pursuitStart,a0);if(time!==null)tk={id,t:time,pass:1}}}
-else{const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),time=reachablePassTackle(id,possession,pursuitStart,a0);if(time!==null)tk={id,t:time}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
+if(a==="P"){const catchTime=e.f??e.t,q=pos(id,catchTime),dd=Math.hypot(q[0]-8-a0[0],q[1]-a0[1]),reach=[95,60,45][dif]*(.65+.55*quality);if(dd<=reach*Math.max(0,catchTime-pt))df={e,tx:q[0],ty:q[1],near:true,pick:quality>=[.35,.58,.78][dif]};else{const chase=pursuitPath(id,catchTime,Math.max(pursuitStart,e.t),a0,cur.yd!=null?262+7*cur.yd:null);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time,pass:1}}}
+else{const possession=id==="qb"?Math.max(2,...(cur.fk||[]).map(fake=>fake[2])):(e.f??e.t),chase=pursuitPath(id,possession,pursuitStart,a0,cur.yd!=null?262+7*cur.yd:null);pursuit=chase.path;if(chase.time!==null)tk={id,t:chase.time}}};score++;document.getElementById("sc").textContent="Score "+score}setBtns(false);msg.textContent="Locked in. Watch it play out.";if(phase==="wait")phase="anim"}
 opts.forEach(o=>{o.querySelector(".pk").onclick=()=>pick(o.dataset.a)});
 function finish(){const ok=choice===key();setBtns(false);document.body.classList.add("game-over");msg.textContent="";const next=playMode==="sim"?nextDriveState(drive,yds(),!!df?.pick):null,last=next?!!next.end:idx===order.length-1,summary=[(speedTxt()+outcome()).trim(),["Play: "+lab(key())+".",playMode==="sim"?"":playNote(cur),next?(next.end||`${yds()} yards. Next: ${driveDown(next)}, ${next.yd} yards to goal.`):sit().trim()].filter(Boolean).join(" "),tendencyText(cur,playSet)].filter(Boolean).join("\n\n");
 show(ok?"ok":"no",ok?"Good read.":"Not quite.",summary,[["Watch again",()=>{document.body.classList.remove("game-over");quitBtn.hidden=false;t=0;phase="anim";res.hidden=true}],[last?(creatorReturn?"Back to play maker":"See my score"):"Next play",()=>{if(last&&creatorReturn)restoreCreator();else if(last)end();else{if(next){drive=next;selectDrivePlay(drive)}idx++;loadPlay()}},1]])}
@@ -817,9 +823,9 @@ function end(){const total=idx+1,v=score>=total*.8?"You’re reading this offens
 function drawMenuBackground(dt){
 if(reduceMotion.matches&&menuFrameRendered)return;
 if(!reduceMotion.matches){menuTime+=dt;if(menuTime>=END){menuTime=0;menuPlayIndex=(menuPlayIndex+1)%PL.length}}
-const previousPlay=cur,previousTime=t,previousTackle=tk,previousDefense=df;
-cur=PL[menuPlayIndex];t=menuTime;tk=null;df=null;
-try{fp()}finally{cur=previousPlay;t=previousTime;tk=previousTackle;df=previousDefense}
+const previousPlay=cur,previousTime=t,previousTackle=tk,previousDefense=df,previousPursuit=pursuit;
+cur=PL[menuPlayIndex];t=menuTime;tk=null;df=null;pursuit=null;
+try{fp()}finally{cur=previousPlay;t=previousTime;tk=previousTackle;df=previousDefense;pursuit=previousPursuit}
 menuFrameRendered=true;
 }
 function loop(ts){const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
