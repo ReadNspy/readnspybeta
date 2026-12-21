@@ -60,6 +60,12 @@ test("turning toward the tackle never teleports the camera", () => {
   assert.ok(c.cameraView(3.5, [200, 320]).angle < c.cameraView(4, [200, 320]).angle);
 });
 
+test("a teammate's tackle does not turn the linebacker's head", () => {
+  const c = setup({ ans: "R", ball: [{ w: "qb" }] });
+  c.tk = { id: "qb", t: 4, secondaryDefender: "c1" };
+  assert.equal(c.cameraView(4, [200, 320]).angle, 0);
+});
+
 test("the linebacker does not move sideways to reveal a handoff", () => {
   const movement = source.match(/function mDef\(tm\)\{[^\n]+\}/);
   if (!movement) throw new Error("mDef not found");

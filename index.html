@@ -314,7 +314,7 @@ let weight=clamp((tm-throwEvent.t)/.25,0,1);
 if(brokenUp&&tm>throwEvent.f)weight*=clamp((throwEvent.f+.4-tm)/.4,0,1);
 angle=Math.atan2(target[0]-baseX,Math.max(8,baseY-target[1]))*weight;
 }
-if(tk&&cur.ans!=="P"&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
+if(tk&&!tk.secondaryDefender&&cur.ans!=="P"&&tm>=Math.min(tk.t,Math.max(pt,tk.t-.5))){
 const target=pos(tk.id,tm);
 const start=Math.min(tk.t,Math.max(pt,tk.t-.75));
 const weight=tm>=tk.t?1:clamp((tm-start)/Math.max(.001,tk.t-start),0,1);
@@ -337,7 +337,7 @@ const camera=cameraView(t,E.m),cx=camera.x,cy=camera.y,cos=Math.cos(camera.angle
 const clipNear=points=>{const clipped=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],da=depth(...a),db=depth(...b),insideA=da>=8,insideB=db>=8;if(insideA&&insideB)clipped.push(b);else if(insideA&&!insideB)clipped.push([a[0]+(b[0]-a[0])*(da-8)/(da-db),a[1]+(b[1]-a[1])*(da-8)/(da-db)]);else if(!insideA&&insideB)clipped.push([a[0]+(b[0]-a[0])*(da-8)/(da-db),a[1]+(b[1]-a[1])*(da-8)/(da-db)],b)}return clipped};
 const groundPolygon=(points,color)=>{const clipped=clipNear(points);if(clipped.length<3)return;const projected=clipped.map(([x,y])=>P(x,y,0));if(projected.some(point=>!point))return;c.fillStyle=color;c.beginPath();c.moveTo(projected[0].x,projected[0].y);projected.slice(1).forEach(point=>c.lineTo(point.x,point.y));c.closePath();c.fill()};
 const groundLine=(a,b,color,width=1)=>{let da=depth(...a),db=depth(...b);if(da<8&&db<8)return;if(da<8){const u=(8-da)/(db-da);a=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]}else if(db<8){const u=(8-db)/(da-db);b=[b[0]+(a[0]-b[0])*u,b[1]+(a[1]-b[1])*u]}const p=P(...a,0),q=P(...b,0);if(!p||!q)return;c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke()};
-const shk=(tk&&t>tk.t&&t<tk.t+.3)?(Math.random()-.5)*6:0;c.save();c.translate(shk,shk);
+const shk=(tk&&!tk.secondaryDefender&&t>tk.t&&t<tk.t+.3)?(Math.random()-.5)*6:0;c.save();c.translate(shk,shk);
 const sky=cur.weather==="Rain"?["#1b2c4d","#718198"]:cur.weather==="Snow"?["#596b7c","#d9e3eb"]:cur.weather==="Windy"?["#33435e","#d99b69"]:["#27356b","#f2a56b"];
 const g=c.createLinearGradient(0,0,0,H0);g.addColorStop(0,sky[0]);g.addColorStop(1,sky[1]);c.fillStyle=g;c.fillRect(-8,-8,W+16,H0+8);
 c.fillStyle="#2a2d35";c.fillRect(-8,H0-78,W+16,70);c.fillStyle="#3a3e48";for(let r=0;r<6;r++)c.fillRect(-8,H0-76+r*11.5,W+16,1.5);
@@ -389,7 +389,7 @@ ev.forEach(([id,a,zz,fake])=>{if(t<a||t>zz)return;const A=P(O.qb[0],O.qb[1],0),B
 let z=8;if(be.f&&t>=be.t&&t<be.f){const u=(t-be.t)/(be.f-be.t);z=8+(be.f-be.t>.4?16:3)*Math.sin(3.14*u)}
 const snap=snapBallVisual(t),ballPoint=snap?snap.point:b,ballHeight=snap?snap.height:z;
 const bp=(df&&df.pick&&t>=df.e.f)?null:P(ballPoint[0],ballPoint[1],ballHeight);if(bp){c.beginPath();c.ellipse(bp.x,bp.y,2.6*bp.s,1.6*bp.s,0,0,7);c.fillStyle="#8b4a1b";c.fill();c.strokeStyle="#fff";c.lineWidth=.8;c.stroke()}
-let hu=0;if(tk&&t>tk.t-.15)hu=Math.min(1,(t-tk.t+.15)/.25);else if(df&&t>df.e.f-.25)hu=Math.min(1,(t-df.e.f+.25)/.2);
+let hu=0;if(tk&&!tk.secondaryDefender&&t>tk.t-.15)hu=Math.min(1,(t-tk.t+.15)/.25);else if(df&&t>df.e.f-.25)hu=Math.min(1,(t-df.e.f+.25)/.2);
 for(const sd of[-1,1]){const tx=W/2+sd*(285-180*hu),ty=455-120*hu;c.strokeStyle="#1b1d22";c.lineWidth=30;c.lineCap="round";c.beginPath();c.moveTo(W/2+sd*375,520);c.lineTo(tx,ty);c.stroke();c.fillStyle="#facc15";c.beginPath();c.arc(tx,ty,17,0,7);c.fill()}
 if(df&&df.pick&&t>=df.e.f){c.fillStyle="#8b4a1b";c.beginPath();c.ellipse(W/2,390,24,14,0,0,7);c.fill()}
 c.restore();
@@ -831,9 +831,10 @@ while(time<=END){
 const target=pos(id,time),dx=target[0]-x,dy=target[1]+2-y,distance=Math.hypot(dx,dy);
 if(goalLine!==null&&time>=possession&&target[1]>=goalLine)return{path,time:null};
 if(time>=possession&&time>=start+.12&&distance<=8)return{path,time};
+if(time>=possession&&target[1]>y&&distance>8)return{path,time:null};
 if(time===END)break;
-const next=Math.min(END,time+.02),step=Math.min(distance,DEFENDER_SPEED*(next-time));
-if(distance){x+=dx/distance*step;y+=dy/distance*step}
+const next=Math.min(END,time+.02),forwardDy=Math.min(0,dy),forwardDistance=Math.hypot(dx,forwardDy),step=Math.min(forwardDistance,DEFENDER_SPEED*(next-time));
+if(forwardDistance){x+=dx/forwardDistance*step;y+=forwardDy/forwardDistance*step}
 time=next;path.push([time,x,y]);
 }
 return{path,time:null};

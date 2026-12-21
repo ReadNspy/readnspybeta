@@ -187,7 +187,7 @@ test("pass tackles require a reachable receiver, and escapes remain valid reads"
     section("function pursuitPath", "opts.forEach(o=>") +
     section("function outcome()", "function draw()"),
     {
-      target: [300, 300],
+      target: [270, 275],
       pos: () => c.target,
       mDef: () => [165, 286],
       key: () => "P",
@@ -215,7 +215,7 @@ test("a run cannot be tackled before the handoff is complete", () => {
     section("function pursuitPath", "opts.forEach(o=>"),
     {
       pos: () => [165, 300],
-      mDef: () => [165, 286],
+      mDef: () => [165, 306],
       key: () => "M:B",
       snapTimingQuality: () => 1,
       setBtns: () => {},
@@ -243,6 +243,48 @@ test("pursuit follows the current carrier instead of running backward toward a f
     const [, x, y] = chase.path.at(-1), target = c.pos("rb", chase.time);
     assert.ok(chase.time >= 2.5);
     assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
+  }
+});
+
+test("pursuit stops when a runner gets past the linebacker instead of chasing backward", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),
+    { pos: (_, time) => [180, 280 + 100 * (time - 2.5)] }
+  );
+  const chase = c.pursuitPath("wb", 2.5, 2.5, [165, 280]);
+  assert.equal(chase.time, null);
+  assert.ok(chase.path.at(-1)[0] < 2.8);
+  assert.ok(chase.path.every((point, index) => !index || point[2] <= chase.path[index - 1][2]));
+});
+
+test("a runner already behind the linebacker is not chased downfield", () => {
+  const c = context(
+    "const END=5.4, DEFENDER_SPEED=80;\n" + section("function pursuitPath", "function pick"),
+    { pos: () => [165, 305] }
+  );
+  const chase = c.pursuitPath("wb", 2.5, 2.5, [165, 280]);
+  assert.equal(chase.time, null);
+  assert.equal(chase.path.length, 1);
+});
+
+test("wingback plays do not pull the linebacker backward after a 0.7-second reaction", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur,tk=null;\n" +
+      section("function polyAt", "function ballPos") +
+      section("function mDef", "function mPos") +
+      section("function pursuitPath", "function supportDefenderPos")
+  );
+  const plays = vm.runInContext("PL.filter(play=>play.ans!=='P' && play.ball.at(-1).w==='wb')", c);
+  assert.ok(plays.length);
+  for (const play of plays) {
+    c.play = play;
+    vm.runInContext("cur=play", c);
+    const event = play.ball.at(-1), reactionTime = 2.49;
+    const chase = c.pursuitPath(event.w, event.f, reactionTime + 0.1, c.mDef(reactionTime),
+      play.yd == null ? null : 262 + 7 * play.yd);
+    assert.ok(chase.path.every((point, index) => !index || point[2] <= chase.path[index - 1][2]),
+      `film play ${play.n}`);
   }
 });
 
