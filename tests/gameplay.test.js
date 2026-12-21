@@ -19,7 +19,7 @@ test("the situation shows the original film number, including saved copies of pl
   const elements = { pn: {}, situation: {} };
   const c = context(
     section("const S=", "const FORMATIONS=") +
-    "\nlet cur,playSet,order=[0],idx=0,choice,tk,df,t,phase,rt,playMode='real'; const res={},quitBtn={},msg={};\n" +
+    "\nlet cur,playSet,order=[0],idx=0,choice,tk,df,t,phase,rt,playMode='real'; const res={},quitBtn={},msg={},replayView={};\n" +
     section("function loadPlay()", "function menu4()"),
     {
       document: { body: { classList: { remove() {} } }, getElementById: id => elements[id] },
@@ -132,6 +132,53 @@ test("GameSim advances down, distance, field position, and ends drives correctly
   assert.match(c.nextDriveState({ down: 2, distance: 3, yd: 5 }, 5, false).end, /Touchdown/);
   assert.match(c.nextDriveState(initial, 20, true).end, /Interception/);
   assert.match(c.nextDriveState(initial, -25, false).end, /Safety/);
+});
+
+test("GameSim plays four drives and replay does not advance the drive", () => {
+  const c = context(
+    "const DRIVE_COUNT=4,S={},FORMATIONS=[]; let cur={formationName:'Trips left'},playMode='sim',driveNumber=1,drive={down:1,distance:10,yd:75},idx=0,choice='R',df=null,t=5.4,phase='done',creatorReturn=null,order=[],playSet=[]; const res={},replayView={},quitBtn={},msg={};\n" +
+      section("function initialDrive", "function nextDriveState") +
+      section("function formationForPlay", "function end"),
+    {
+      document: { body: { classList: { add() {}, remove() {} } }, getElementById: () => ({}) },
+      setBtns() {},
+      key: () => "R",
+      yds: () => 0,
+      speedTxt: () => "",
+      outcome: () => "",
+      lab: () => "Run",
+      playNote: () => "",
+      tendencyText: () => "",
+      driveDown: () => "1st & 10",
+      nextDriveState: () => c.nextState,
+      selectDrivePlay: state => c.selected.push({ ...state }),
+      loadPlay() {},
+      show: (_, __, ___, buttons) => { c.buttons = buttons; },
+      end: () => { c.ended = true; },
+      selected: [],
+      nextState: { down: 2, distance: 6, yd: 71 }
+    }
+  );
+  c.finish();
+  assert.equal(c.buttons[1][0], "Next play");
+  c.buttons[1][1]();
+  assert.equal(vm.runInContext("driveNumber", c), 1);
+  assert.deepEqual(c.selected.at(-1), { down: 2, distance: 6, yd: 71 });
+  c.nextState = { end: "Fourth down: punt." };
+  for (let driveNumber = 1; driveNumber <= 4; driveNumber++) {
+    c.finish();
+    assert.equal(c.buttons[1][0], driveNumber === 4 ? "See my score" : "Next drive");
+    c.buttons[0][1]();
+    assert.equal(vm.runInContext("driveNumber", c), driveNumber);
+    assert.equal(vm.runInContext("t", c), 0);
+    c.finish();
+    c.buttons[1][1]();
+    if (driveNumber < 4) {
+      assert.equal(vm.runInContext("driveNumber", c), driveNumber + 1);
+      assert.deepEqual(c.selected.at(-1), { down: 1, distance: 10, yd: 75 });
+    }
+  }
+  assert.equal(c.ended, true);
 });
 
 test("GameSim selects from the actual situation's matching film sample", () => {
@@ -314,6 +361,38 @@ test("wingback plays do not pull the linebacker backward after a 0.7-second reac
       play.yd == null ? null : 262 + 7 * play.yd);
     assert.ok(chase.path.every((point, index) => !index || point[2] <= chase.path[index - 1][2]),
       `film play ${play.n}`);
+  }
+});
+
+test("a correct wingback read at 0.8 seconds keeps leverage and makes contact", () => {
+  const c = context(
+    section("const S=", "const FORMATIONS=") +
+      "\nlet cur,choice=null,phase='anim',t=2.8,pt=2,rt=2.3,rs=0,tk=null,df=null,pursuit=null,autoTackle=null,dif=1,score=0;\n" +
+      section("function polyAt", "function snapBallVisual") +
+      section("function snapTimingQuality", "function speedTxt") +
+      section("function mDef", "function mPos") +
+      section("function pursuitPath", "opts.forEach(o=>"),
+    {
+      clamp: (n, min, max) => Math.max(min, Math.min(max, n)),
+      key: () => "R:W",
+      setBtns: () => {},
+      msg: {},
+      document: { getElementById: () => ({}) }
+    }
+  );
+  for (const number of [3, 14]) {
+    c.number = number;
+    vm.runInContext("cur=PL.find(play=>play.n===number);choice=null;tk=null;df=null;pursuit=null", c);
+    c.pick("R:W");
+    const tackle = vm.runInContext("tk", c), path = vm.runInContext("pursuit", c);
+    assert.ok(tackle && !tackle.secondaryDefender, `film play ${number}`);
+    assert.ok(tackle.t >= vm.runInContext("cur.ball.at(-1).f", c));
+    for (let i = 1; i < path.length; i++) {
+      const [time, x, y] = path[i], [before, px, py] = path[i - 1];
+      assert.ok(y <= py && Math.hypot(x - px, y - py) <= 130 * (time - before) + 1e-8);
+    }
+    const [, x, y] = path.at(-1), target = c.pos(tackle.id, tackle.t);
+    assert.ok(Math.hypot(x - target[0], y - (target[1] + 2)) <= 8);
   }
 });
 
