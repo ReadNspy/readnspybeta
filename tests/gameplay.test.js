@@ -38,6 +38,15 @@ test("the situation shows the original film number, including saved copies of pl
   assert.equal(elements.situation.textContent, "2nd & 5");
 });
 
+test("yardline coordinates and number labels count correctly on both sides of midfield", () => {
+  const c = context(section("function fieldYardline", "function pos"));
+  assert.deepEqual({ ...c.fieldYardline(0, 50) }, { y: 262, toGoal: 50, number: 50 });
+  assert.deepEqual({ ...c.fieldYardline(10, 50) }, { y: 332, toGoal: 40, number: 40 });
+  assert.deepEqual({ ...c.fieldYardline(-10, 50) }, { y: 192, toGoal: 60, number: 40 });
+  assert.deepEqual({ ...c.fieldYardline(50, 50) }, { y: 612, toGoal: 0, number: 0 });
+  assert.deepEqual({ ...c.fieldYardline(-50, 50) }, { y: -88, toGoal: 100, number: 0 });
+});
+
 test("carriers move at a consistent speed after possession without a jump", () => {
   const c = context(
     section("const S=", "const FORMATIONS=") +
@@ -58,7 +67,7 @@ test("carriers move at a consistent speed after possession without a jump", () =
     for (let time = start; time < 5.39; time += 0.05) {
       const a = c.pos(event.w, time), b = c.pos(event.w, time + 0.05);
       assert.ok(a.every(Number.isFinite) && b.every(Number.isFinite), play.note);
-      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) <= 4.001, play.note);
+      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) <= 87 * 0.05 + 0.001, play.note);
     }
   }
 });

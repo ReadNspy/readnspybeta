@@ -32,11 +32,14 @@ test("handoffs do not reveal the carrier before the tackle", () => {
 test("pass tracking begins on the throw and follows the receiver", () => {
   const c = setup({ ans: "P", ball: [{ w: "qb" }, { w: "wr", t: 2.5, f: 3.2 }] });
   assert.equal(c.cameraView(2.49, [165, 286]).angle, 0);
-  assert.ok(c.cameraView(2.8, [165, 286]).angle > 0);
+  const firstTurn = c.cameraView(2.8, [165, 286]).angle;
+  assert.ok(firstTurn > 0);
   assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
+  assert.ok(firstTurn < c.cameraView(3.3, [165, 286]).angle);
   c.df = { near: true };
   assert.ok(c.cameraView(3.3, [165, 286]).angle > 0);
-  assert.equal(c.cameraView(3.56, [165, 286]).angle, 0);
+  assert.ok(c.cameraView(3.56, [165, 286]).angle > 0);
+  assert.equal(c.cameraView(3.86, [165, 286]).angle, 0);
 });
 
 test("turning toward the tackle never teleports the camera", () => {
@@ -48,7 +51,8 @@ test("turning toward the tackle never teleports the camera", () => {
     assert.equal(view.y, 336);
   }
   assert.ok(c.cameraView(4, [200, 320]).angle > 0);
-  assert.ok(c.cameraView(3.50001, [200, 320]).angle < .001);
+  assert.ok(c.cameraView(3.5, [200, 320]).angle > 0);
+  assert.ok(c.cameraView(3.5, [200, 320]).angle < c.cameraView(4, [200, 320]).angle);
 });
 
 test("the linebacker does not move sideways to reveal a handoff", () => {

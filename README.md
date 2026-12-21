@@ -16,7 +16,7 @@ Saved custom plays also join the game. Published plays are built in for everyone
 For the best defensive result, react within about 0.6 seconds of the snap. Outcomes become less forgiving as reaction timing moves farther from the snap.
 The situation fills the top of the game screen and includes the original film-play number when known. After each GameSim play, the analysis summarizes the result and selection tendency, including the sample scope, any assumed situation, and the play's selection chance. QB-keeper counts describe the sample; the algorithm does not currently weight individual run types. Creator tests are selected directly rather than randomly. Custom plays show the formation and any coach's notes without listing every player's action.
 
-The first-person view follows a pass after the throw and turns toward the ball carrier as a tackle approaches; it does not track the carrier during a handoff. After a correct read, the linebacker pursues the moving carrier, and a tackle requires contact after possession. Pursuit stops when the carrier reaches the goal line.
+The first-person view follows a pass after the throw and turns gradually toward the ball carrier as a tackle approaches; it does not track the carrier during a handoff. After a correct read, the linebacker pursues the moving carrier, and a tackle requires contact after possession. Pursuit stops at the goal line. Yard lines, hashes, sidelines, and field numbers share the same perspective as the camera.
 
 ## Deployment
 
