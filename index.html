@@ -10,7 +10,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121411;--fg:#eceee8;--card:#1c1f1b;--line:#33372f;--good:#5fd183;--bad:#f08670}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#121411;--fg:#eceee8;--card:#1c1f1b;--line:#33372f;--good:#5fd183;--bad:#f08670}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 "Rockwell","Courier New",monospace}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 "Trebuchet MS",Arial,sans-serif}
 main{max-width:760px;margin:0 auto;padding:14px}
 h1{font-size:1.35rem;margin:0}
 .sub{margin:2px 0 10px;opacity:.75;font-size:.9rem}
@@ -20,7 +20,7 @@ h1{font-size:1.35rem;margin:0}
 canvas{width:auto;max-width:100%;max-height:76vh;height:auto;margin:0 auto;border-radius:12px;display:block}
 #msg{min-height:2.8em;margin:10px 0}
 #btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-button{box-sizing:border-box;min-height:48px;font:inherit;font-size:1.05rem;font-weight:700;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;overflow-wrap:anywhere}
+button{box-sizing:border-box;min-height:48px;font:inherit;font-size:1.05rem;font-weight:600;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;overflow-wrap:anywhere}
 button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
 button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
@@ -50,7 +50,7 @@ button.pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 .opt .x{width:58px;padding:0;font-size:1.4rem;min-height:72px}
 .opt.out .pk{text-decoration:line-through;opacity:.4}
 body:not(.menu) main{box-sizing:border-box;width:100%;max-width:none;height:100vh;height:100dvh;margin:0;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"b" "situation" "h" "s" "r" "c" "m" "o";gap:5px;align-items:stretch;align-content:stretch}
-body:not(.menu) main>#situation{grid-area:situation;box-sizing:border-box;width:100%;padding:8px 12px;border-radius:8px;background:#000;color:#fff;text-align:center;font-size:clamp(1.35rem,2.4vw,2rem);font-weight:900;line-height:1.2}
+body:not(.menu) main>#situation{grid-area:situation;box-sizing:border-box;width:100%;padding:8px 12px;border-radius:8px;background:#000;color:#fff;text-align:center;font-size:clamp(1.35rem,2.4vw,2rem);font-weight:600;line-height:1.2}
 body:not(.menu) main>h1,body:not(.menu) main>.sub{display:none}
 body:not(.menu) main>h1{grid-area:h}
 body:not(.menu) main>.sub{grid-area:s}
@@ -98,8 +98,8 @@ body:not(.menu) #cv{aspect-ratio:3/2;object-fit:cover}
 .route-editor{grid-column:1/-1;text-align:left;border-top:1px solid var(--line);padding-top:8px}
 .route-editor h3{margin:0 0 4px;font-size:1rem}
 .route-editor p{font-size:.88rem!important;margin:0 0 8px!important}
-#route-canvas{display:block;width:100%;max-width:540px;height:auto;max-height:none;border:1px solid var(--line);touch-action:manipulation;cursor:crosshair}
-#route-canvas.moving{touch-action:none;cursor:grab}
+#route-canvas{display:block;width:100%;max-width:540px;height:auto;max-height:none;border:1px solid var(--line);touch-action:none;cursor:grab}
+#route-canvas.drawing-route{cursor:crosshair}
 .player-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .player-pick{min-height:54px;padding:8px;font-size:.95rem}
 .player-pick[aria-pressed="true"]{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
@@ -162,18 +162,17 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 .creator-header button{font-size:1rem;padding:9px 10px}
 }
 .menu{--bg:#08090b;--fg:#f5f5f3;--card:#17191c;--line:#555b61;--good:#5fd183;--bad:#f08670;color-scheme:dark;background:#08090b}
-.menu:not(.how-open){font-family:Impact,"Arial Black","Rockwell Extra Bold","Courier New",monospace}
 .menu #cv{display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;object-fit:cover;pointer-events:none;z-index:0}
 .menu::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.74);pointer-events:none;z-index:1}
 .menu main>*:not(#views){position:relative;z-index:2}
 .menu main>h1{color:#fff;letter-spacing:.12em}
-.menu:not(.how-open) main>h1{font-family:Impact,"Arial Black","Rockwell Extra Bold",sans-serif;font-size:clamp(3.2rem,13vw,6rem);font-weight:900;letter-spacing:.055em;line-height:.95;text-shadow:3px 3px 0 #515857,6px 6px 0 rgba(0,0,0,.7)}
+.menu:not(.how-open) main>h1{font-family:"Trebuchet MS",Arial,sans-serif;font-size:clamp(3.2rem,13vw,6rem);font-weight:700;letter-spacing:.055em;line-height:.95}
 .menu.home main{justify-content:flex-start;padding-top:clamp(56px,8vh,96px)}
 .menu main>.sub{color:#c6c9c7}
 .menu #res{color:var(--fg);background:rgba(7,8,10,.88);border-color:#353a3e}
 .menu:not(.creator) main{box-sizing:border-box;width:100%;max-width:1100px;align-items:stretch;justify-content:safe center}
 .menu.home:not(.creator) main{justify-content:flex-start}
-.menu:not(.creator) main>h1{font-family:Impact,"Arial Black","Rockwell Extra Bold",sans-serif;font-size:clamp(3.2rem,17vw,10rem);font-weight:900;letter-spacing:.055em;line-height:.95;text-shadow:3px 3px 0 #515857,6px 6px 0 rgba(0,0,0,.7)}
+.menu:not(.creator) main>h1{font-family:"Trebuchet MS",Arial,sans-serif;font-size:clamp(3.2rem,17vw,10rem);font-weight:700;letter-spacing:.055em;line-height:.95}
 .menu:not(.creator) main>.sub{font-size:clamp(1.05rem,2.1vw,1.4rem)}
 .menu:not(.creator) #res{box-sizing:border-box;width:100%;background:transparent;border:0}
 .menu:not(.creator) #res h2{font-size:clamp(2rem,4vw,3rem)}
@@ -182,7 +181,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 .menu button.pri{background:#1b3325;color:#fff;border-color:#597a64}
 .menu button:hover:not(:disabled){background:#30353a}
 .menu #res.main-menu .row{flex-direction:column;gap:0}
-.menu #res.main-menu .row button{background:transparent;color:#fff;border:0;border-bottom:1px solid #70777a;border-radius:0;text-align:left;font-size:clamp(2.4rem,4vw,3.4rem);font-weight:900;letter-spacing:.03em;text-shadow:1px 2px 0 #515857;padding:26px 12px}
+.menu #res.main-menu .row button{background:transparent;color:#fff;border:0;border-bottom:1px solid #70777a;border-radius:0;text-align:left;font-size:clamp(2.4rem,4vw,3.4rem);font-weight:600;letter-spacing:.03em;padding:26px 12px}
 .menu #res.main-menu .row button:hover{background:rgba(255,255,255,.1)}
 .menu #res.main-menu .row button:first-child::after{content:"COMING SOON";display:block;color:#c5ccbe;font:700 .7rem/1.4 "Trebuchet MS",sans-serif;font-style:normal;letter-spacing:.14em}
 .menu #res.main-menu .dev-button{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;min-height:44px;padding:8px 12px;background:rgba(15,17,19,.85);border:1px solid #62686c;border-radius:8px;font-size:.8rem}
@@ -210,7 +209,7 @@ main>h1{grid-area:h}.sub{grid-area:s}canvas{grid-area:c;width:100%;height:100%;m
 body:not(.menu) #res{--good:#5fd183;--bad:#f08670;background:#101215;color:#f5f5f3;border-color:#555b61}
 body:not(.menu) #res button{background:#17191c;color:#fff;border-color:#62686c}
 @media(prefers-reduced-motion:reduce){.menu #cv{filter:brightness(.85)}}
-.menu:not(.creator) #res button{min-height:64px;padding:16px 18px;font-family:Impact,"Arial Black","Rockwell Extra Bold","Courier New",monospace;font-weight:900;letter-spacing:.045em;text-transform:uppercase;text-shadow:1px 2px 0 #343a3d;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4)}
+.menu:not(.creator) #res button{min-height:64px;padding:16px 18px;font-family:"Trebuchet MS",Arial,sans-serif;font-weight:600;letter-spacing:.045em;text-transform:uppercase;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4)}
 .menu:not(.creator) #res:not(.main-menu) button{font-size:clamp(1.15rem,3.8vw,1.8rem)}
 .menu #res .dev-button{min-height:52px;padding:10px 14px;font-size:.95rem}
 .menu:not(.creator) #res button:hover:not(:disabled){border-color:#a9cdb2;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),0 0 0 1px #a9cdb2}
@@ -287,7 +286,7 @@ try{const stored=JSON.parse(localStorage.getItem("snapsight-custom-formations-v1
 const CUSTOM_PLAYS_KEY="snapsight-custom-plays-v1";
 function isValidSavedPlay(play){return!!play&&typeof play.id==="string"&&typeof play.name==="string"&&["L","M","R","P"].includes(play.ans)&&play.st&&play.tr&&Array.isArray(play.ball)&&play.ball.length>0}
 const EDITOR_LINE_Y=300,EDITOR_Y_SCALE=.9,EDITOR_X_SPREAD=1.2,FORMATIONS_KEY="snapsight-custom-formations-v1";
-let creatorReturn=null,editorPositions={},movePlayersMode=false,dragPlayer=null;
+let creatorReturn=null,editorPositions={},dragPlayer=null;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 let savedPlays=[],savedPlayLoadError="",editorRoutes={},editorActions={},selectedRoutePlayer="qb",editorPreviewStarted=0,editorPreviewPlayer="qb",routeDrawingMode=false;
 try{const stored=localStorage.getItem(CUSTOM_PLAYS_KEY);if(stored){const parsed=JSON.parse(stored);if(!Array.isArray(parsed)||parsed.some(play=>!isValidSavedPlay(play)))throw new Error("Saved plays have an invalid format.");savedPlays=parsed}}catch(error){console.error("Could not load saved ReadNspy plays.",error);savedPlayLoadError="Saved plays could not be loaded from this browser."}
@@ -517,7 +516,7 @@ document.getElementById("dev-gate").addEventListener("submit",event=>{event.prev
 document.getElementById("gate-back").onclick=menu1;
 }
 function renderCreator(status="",isError=false){
-phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorPositions={};movePlayersMode=false;dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.remove("home");document.body.classList.add("menu","creator","editing-play");res.hidden=false;res.className="";
+phase="ready";setBtns(false);quitBtn.hidden=true;editorRoutes={};editorActions={};editorPositions={};dragPlayer=null;selectedRoutePlayer="qb";editorPreviewStarted=0;editorPreviewPlayer="qb";routeDrawingMode=false;document.body.classList.remove("home");document.body.classList.add("menu","creator","editing-play");res.hidden=false;res.className="";
 const formationOptions=FORMATIONS.map(formation=>`<option value="${formation.id}">${formation.name}</option>`).join("");
 res.innerHTML=`<div class="creator-header"><h2>Play creator</h2><button id="creator-back" type="button">Back to menu</button><button id="export-plays" type="button"${savedPlays.length?"":" disabled"}>Download saved plays</button></div>
 <form id="play-form" class="creator-workspace">
@@ -536,14 +535,14 @@ res.innerHTML=`<div class="creator-header"><h2>Play creator</h2><button id="crea
 <div class="creator-actions full"><button class="pri" type="submit">Save play</button><button id="save-test-play" type="submit">Save &amp; test play</button></div>
 </div>
 <div class="route-editor">
-<div class="creator-field"><canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field route editor. Click to add route points."></canvas></div>
+<div class="creator-field"><canvas id="route-canvas" width="540" height="810" aria-label="Top-down football field. Drag offensive players to move them, or select Draw route to add route points."></canvas></div>
 <div class="creator-tools">
 <h3>Players and routes</h3>
-<details class="creator-help"><summary>How to use</summary>Press Move players to drag players. To draw a route, select a player, press Draw route, tap each turn on the field, then press Finish route.</details>
+<details class="creator-help"><summary>How to use</summary>Drag offensive players to move them. To draw a route, select a player, press Draw route, tap each turn on the field, then press Finish route.</details>
 <div id="route-player-buttons" class="player-pick-grid full" role="group" aria-label="Choose a skill player"></div>
-<div class="route-action-bar"><button id="move-players" type="button">Move players</button><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
+<div class="route-action-bar"><button id="draw-route" type="button">Draw route</button><button id="undo-point" type="button" disabled>Undo point</button><button id="finish-route" type="button" disabled>Finish route</button><button id="player-block" type="button">Block</button><button id="player-stay" type="button">Stay</button></div>
 <div class="creator-actions"><button id="try-play" class="pri" type="button">Try play (1st person)</button><button id="reset-positions" type="button">Reset positions</button><button id="save-formation" type="button">Save formation</button><button id="clear-route" type="button">Reset route</button><button id="preview-route" type="button">Preview route</button></div>
-<p id="route-status" aria-live="polite">Choose a player, press Draw route, then click the field for each turn in the route.</p>
+<p id="route-status" aria-live="polite">Drag offensive players to move them. Select a player and press Draw route to draw.</p>
 </div>
 </div>
 </form>
@@ -566,19 +565,18 @@ syncRouteControls();
 }));
 ROUTE_PLAYERS.forEach(([player,label])=>{const button=document.createElement("button");button.type="button";button.className="player-pick";button.dataset.player=player;button.textContent=label;button.setAttribute("aria-pressed",player===selectedRoutePlayer?"true":"false");button.onclick=()=>{finishRouteDrawing();selectedRoutePlayer=player;syncRouteControls()};document.getElementById("route-player-buttons").appendChild(button)});
 document.getElementById("draw-route").onclick=()=>{
-const data=editorData();editorActions[selectedRoutePlayer]="route";editorRoutes[selectedRoutePlayer]=[suggestedRouteFor(data,selectedRoutePlayer)[0]];routeDrawingMode=true;movePlayersMode=false;editorPreviewStarted=0;
+const data=editorData();editorActions[selectedRoutePlayer]="route";editorRoutes[selectedRoutePlayer]=[suggestedRouteFor(data,selectedRoutePlayer)[0]];routeDrawingMode=true;editorPreviewStarted=0;
 document.getElementById("route-status").textContent=`Click the field to add points to ${ROUTE_PLAYERS.find(([player])=>player===selectedRoutePlayer)?.[1]}'s route, then choose Finish route.`;
 syncRouteControls();
 };
 document.getElementById("finish-route").onclick=()=>finishRouteDrawing();
-document.getElementById("move-players").onclick=()=>{finishRouteDrawing();movePlayersMode=!movePlayersMode;document.getElementById("route-status").textContent=movePlayersMode?"Drag any offensive player to a new spot. Press Move players again when done.":"Move mode off.";syncRouteControls()};
 document.getElementById("try-play").onclick=()=>{
 const data=editorData();if(!data.distance||!data.yd||data.gain===""){document.getElementById("route-status").textContent="Fill in distance, yards to goal and designed gain first.";return}
 finishRouteDrawing();data.name=(data.name||"").trim()||"Play test";
 creatorReturn={data:{...data,name:(data.name==="Play test"?"":data.name)},routes:JSON.parse(JSON.stringify(editorRoutes)),actions:{...editorActions},positions:JSON.parse(JSON.stringify(editorPositions)),selected:selectedRoutePlayer};
 startCustomPlay(buildCustomPlay(data,editorRoutes,editorActions));
 };
-document.getElementById("reset-positions").onclick=()=>{editorPositions={};document.getElementById("route-status").textContent="Players reset to the formation.";drawRouteEditor()};
+document.getElementById("reset-positions").onclick=()=>{editorPositions={};const data=editorData(),st=formationStart(FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0]);for(const id in editorRoutes)if(editorRoutes[id].length)editorRoutes[id][0]=st[id].slice();document.getElementById("route-status").textContent="Players reset to the formation.";drawRouteEditor()};
 document.getElementById("save-formation").onclick=()=>{
 const data=editorData(),name=(window.prompt("Name this formation:")||"").trim().slice(0,40);if(!name)return;
 const base=FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0],st=Object.fromEntries(Object.entries(formationStart(base)).map(([id,point])=>[id,point.map(Math.round)])),custom={id:`custom-formation-${Date.now().toString(36)}`,name:`${name} (custom)`,st,custom:true};
@@ -684,8 +682,8 @@ const data=editorData();if(!data)return;
 const isCarrier=selectedRoutePlayer===data.carrier,action=playerActionFor(data,selectedRoutePlayer);
 document.querySelectorAll(".player-pick").forEach(button=>button.setAttribute("aria-pressed",button.dataset.player===selectedRoutePlayer?"true":"false"));
 const drawButton=document.getElementById("draw-route"),finishButton=document.getElementById("finish-route"),blockButton=document.getElementById("player-block"),stayButton=document.getElementById("player-stay");
-drawButton.classList.toggle("active",routeDrawingMode);document.getElementById("move-players").classList.toggle("active",movePlayersMode);finishButton.disabled=!routeDrawingMode;document.getElementById("undo-point").disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
-document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);document.getElementById("route-canvas").classList.toggle("moving",movePlayersMode);
+drawButton.classList.toggle("active",routeDrawingMode);finishButton.disabled=!routeDrawingMode;document.getElementById("undo-point").disabled=!routeDrawingMode;blockButton.disabled=isCarrier;stayButton.disabled=isCarrier;blockButton.classList.toggle("active",action==="block");stayButton.classList.toggle("active",action==="stay");
+document.getElementById("route-canvas").classList.toggle("drawing-route",routeDrawingMode);
 drawRouteEditor();
 }
 function finishRouteDrawing(){
@@ -735,18 +733,18 @@ if(editorPreviewStarted){const progress=clamp((timestamp-editorPreviewStarted)/2
 function setupRouteEditor(){
 const canvas=document.getElementById("route-canvas");if(!canvas)return;
 canvas.addEventListener("pointerdown",event=>{
-if(!movePlayersMode)return;
+if(routeDrawingMode||dragPlayer||(event.pointerType==="mouse"&&event.button!==0))return;
 const data=editorData(),st=formationStart(FORMATIONS.find(item=>item.id===data.formation)||FORMATIONS[0]),rect=canvas.getBoundingClientRect(),px=(event.clientX-rect.left)*360/rect.width,py=(event.clientY-rect.top)*540/rect.height;
-let best=null,bestDist=22;for(const id of Object.keys(S)){const [x,y]=editorScreenPoint(st[id]),dist=Math.hypot(px-x,py-y);if(dist<bestDist){best=id;bestDist=dist}}
-if(!best)return;event.preventDefault();dragPlayer=best;selectedRoutePlayer=ROUTE_PLAYERS.some(([id])=>id===best)?best:selectedRoutePlayer;canvas.setPointerCapture?.(event.pointerId);syncRouteControls();
+let best=null,bestDist=20;for(const id of Object.keys(S)){const [x,y]=editorScreenPoint(st[id]),dist=Math.hypot((px-x)*rect.width/360,(py-y)*rect.height/540);if(dist<bestDist){best=id;bestDist=dist}}
+if(!best)return;event.preventDefault();const point=editorWorldPoint(event,canvas);dragPlayer={id:best,pointerId:event.pointerId,offset:[st[best][0]-point[0],st[best][1]-point[1]]};selectedRoutePlayer=ROUTE_PLAYERS.some(([id])=>id===best)?best:selectedRoutePlayer;canvas.setPointerCapture?.(event.pointerId);syncRouteControls();
 });
 canvas.addEventListener("pointermove",event=>{
-if(!dragPlayer)return;event.preventDefault();
-const point=editorWorldPoint(event,canvas);point[1]=Math.min(point[1],258);editorPositions[dragPlayer]=point.map(Math.round);
-const route=editorRoutes[dragPlayer];if(route&&route.length)route[0]=editorPositions[dragPlayer].slice();
+if(!dragPlayer||event.pointerId!==dragPlayer.pointerId)return;event.preventDefault();
+const point=editorWorldPoint(event,canvas),id=dragPlayer.id;point[0]=clamp(point[0]+dragPlayer.offset[0],180-170/EDITOR_X_SPREAD,180+170/EDITOR_X_SPREAD);point[1]=clamp(point[1]+dragPlayer.offset[1],262+(150-EDITOR_LINE_Y)*EDITOR_Y_SCALE,258);editorPositions[id]=point.map(Math.round);
+const route=editorRoutes[id];if(route&&route.length)route[0]=editorPositions[id].slice();
 drawRouteEditor();
 });
-const endDrag=()=>{dragPlayer=null};canvas.addEventListener("pointerup",endDrag);canvas.addEventListener("pointercancel",endDrag);
+const endDrag=event=>{if(dragPlayer?.pointerId===event.pointerId)dragPlayer=null};canvas.addEventListener("pointerup",endDrag);canvas.addEventListener("pointercancel",endDrag);canvas.addEventListener("lostpointercapture",endDrag);
 canvas.addEventListener("pointerup",event=>{
 if(!routeDrawingMode||(event.pointerType==="mouse"&&event.button!==0))return;event.preventDefault();
 const route=editorRoutes[selectedRoutePlayer];if(!route||route.length>=240)return;

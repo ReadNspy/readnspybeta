@@ -5,7 +5,7 @@ The main menu offers **QB** (coming soon), **Linebacker**, and **How it works**,
 
 ## Play creator
 
-Use **Move players** to drag offensive players and **Save formation** to keep custom formations (stored in the browser).
+Drag offensive players directly on the field and use **Save formation** to keep custom formations (stored in the browser). Finish drawing a route before dragging players again.
 
 Choose **Dev play creator** from the main menu and enter `Ben`. The play settings sit beside the field; on smaller screens, scroll within the settings or player controls if needed. Set the formation and play details, then use the skill-player buttons to select a player. Press **Draw route** and click the field once for each route turn; press **Finish route** when done. Players can also be set to block or stay; blockers automatically target the nearest defender. Preview the play, then use **Save & test play** to play it in the game. Open **Saved plays** to test them again from the creator.
 
